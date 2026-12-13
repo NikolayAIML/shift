@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { cp, mkdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -234,21 +234,30 @@ async function runSetupCommand(argv: string[]): Promise<void> {
   );
 
   if (installSkills) {
-    const srcSkill = path.join(packageRoot, 'skills', 'shift-arena');
-    if (!existsSync(srcSkill)) {
-      throw new Error(`Bundled skills directory not found at ${srcSkill}`);
+    const skillsRoot = path.join(packageRoot, 'skills');
+    if (!existsSync(skillsRoot)) {
+      throw new Error(`Bundled skills directory not found at ${skillsRoot}`);
     }
-    const targets = customTarget
-      ? [path.join(customTarget, 'shift-arena')]
+    const skillNames = readdirSync(skillsRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(path.join(skillsRoot, entry.name, 'SKILL.md')))
+      .map((entry) => entry.name);
+    if (!skillNames.length) {
+      throw new Error(`No SKILL.md folders found inside ${skillsRoot}`);
+    }
+    const targetRoots = customTarget
+      ? [customTarget]
       : [
-          path.join(home, '.agents', 'skills', 'shift-arena'),
-          ...(existsSync(path.join(home, '.claude')) ? [path.join(home, '.claude', 'skills', 'shift-arena')] : []),
+          path.join(home, '.agents', 'skills'),
+          ...(existsSync(path.join(home, '.claude')) ? [path.join(home, '.claude', 'skills')] : []),
         ];
-    console.log('\nInstalling portable Shift Arena skill:');
-    for (const dest of targets) {
-      await mkdir(path.dirname(dest), { recursive: true });
-      await cp(srcSkill, dest, { recursive: true, force: true });
-      console.log(`  ✓ Installed -> ${dest}`);
+    console.log(`\nInstalling ${skillNames.length} portable Shift skill(s):`);
+    for (const rootDir of targetRoots) {
+      for (const skillName of skillNames) {
+        const dest = path.join(rootDir, skillName);
+        await mkdir(path.dirname(dest), { recursive: true });
+        await cp(path.join(skillsRoot, skillName), dest, { recursive: true, force: true });
+        console.log(`  ✓ ${skillName} -> ${dest}`);
+      }
     }
   }
 }

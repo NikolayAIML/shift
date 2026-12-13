@@ -6,10 +6,29 @@ import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { auditUnifiedDiff, formatPatchAuditMarkdown } from '../dist/core/patch-audit.js';
+import { compactHandoffText } from '../dist/core/handoff-compact.js';
 import { buildPresetPlan, readyByDependencyDepth } from '../dist/server/team-plan.js';
 import { HeadlessShift } from '../dist/mcp/runtime.js';
 import { createMcpHandler } from '../dist/mcp/server.js';
 import { createMockModelServer } from './helpers/mock-model-server.mjs';
+
+test('handoff-compact: strips ANSI noise, deduplicates repeated lines, and preserves high-signal evidence under budget', () => {
+  const noisy = [
+    '\x1b[32m### Scout Summary\x1b[0m',
+    ...Array.from({ length: 40 }, () => 'verbose downloading progress line...'),
+    '[R1] Must validate null workspacePath cleanly',
+    'src/server/teams.ts:522 handle null workspacePath',
+    ...Array.from({ length: 40 }, () => 'more filler output chunk abcdefghijklmnopqrstuvwxyz'),
+    'VERDICT: PASS — all checks green',
+  ].join('\n');
+
+  const compact = compactHandoffText(noisy, 450);
+  assert.ok(!compact.includes('\x1b['), 'ANSI escape codes must be stripped');
+  assert.match(compact, /repeated \d+ more times/);
+  assert.match(compact, /\[R1\] Must validate null workspacePath/);
+  assert.match(compact, /VERDICT: PASS/);
+  assert.ok(compact.length < noisy.length / 4);
+});
 
 test('patch-audit: detects skipped tests, dropped assertions, secrets, empty catch, and passes clean diffs', () => {
   const dirtyDiff = [
@@ -174,13 +193,15 @@ test('cli & skills: shift mcp stdio subprocess responds cleanly and shift setup 
     await rm(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
 
-  // 1. Validate portable skills/shift-arena/SKILL.md frontmatter
-  const skillRaw = await readFile(path.resolve('skills/shift-arena/SKILL.md'), 'utf8');
-  assert.match(skillRaw, /^---\r?\nname:\s*shift-arena\r?\n/);
-  assert.match(skillRaw, /description:\s*.+/);
-  assert.match(skillRaw, /license:\s*MIT/);
+  // 1. Validate portable skills pack frontmatter (all 3 skills)
+  for (const name of ['shift-arena', 'shift-parallel', 'shift-worktree-review']) {
+    const skillRaw = await readFile(path.resolve('skills', name, 'SKILL.md'), 'utf8');
+    assert.match(skillRaw, new RegExp(`^---\\r?\\nname:\\s*${name}\\r?\\n`));
+    assert.match(skillRaw, /description:\s*.+/);
+    assert.match(skillRaw, /license:\s*MIT/);
+  }
 
-  // 2. Test `shift setup --install-skills --target <dir>`
+  // 2. Test `shift setup --install-skills --target <dir>` installs all 3 skills
   await new Promise((resolve, reject) => {
     const setupProc = spawn(process.execPath, ['dist/cli.js', 'setup', '--install-skills', '--target', skillsTarget], {
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -192,7 +213,9 @@ test('cli & skills: shift mcp stdio subprocess responds cleanly and shift setup 
       try {
         assert.equal(code, 0);
         assert.match(out, /npx skills add chen9965\/shift/);
-        assert.ok(existsSync(path.join(skillsTarget, 'shift-arena', 'SKILL.md')));
+        for (const name of ['shift-arena', 'shift-parallel', 'shift-worktree-review']) {
+          assert.ok(existsSync(path.join(skillsTarget, name, 'SKILL.md')), `Expected installed ${name}/SKILL.md`);
+        }
         resolve();
       } catch (e) {
         reject(e);

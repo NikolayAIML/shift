@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { compactHandoffText } from '../core/handoff-compact.js';
 import { approvalPolicy, fail, mode, modelId, type Event } from './protocol.js';
 import type { Assignment, Attempt, TeamPreset, TeamRun, TeamTask, Worker } from '../shared/team.js';
 
@@ -278,10 +279,14 @@ export function workerPrompt(
     const limit = Math.min(supportsReferences ? 1600 : 10000, Math.floor((supportsReferences ? 6000 : 28000) / task.dependsOn.length));
     const inputs = task.dependsOn.map(id => {
       const parent = run.tasks.find(t => t.id === id)!;
-      const text = parent.attempts.at(-1)!.result;
-      const output = supportsReferences ? excerpt(text, limit, '上游任务 ' + id + ' ')
-        : text.length > limit ? text.slice(0, limit) + '\n[节选，完整记录在上游会话]' : text;
-      return { id, task:parent.instruction.slice(0,360), output };
+      const rawText = parent.attempts.at(-1)!.result;
+      const compacted = compactHandoffText(rawText, supportsReferences ? undefined : limit);
+      const output = supportsReferences
+        ? excerpt(compacted, limit, '上游任务 ' + id + ' ')
+        : compacted.length > limit
+          ? compacted.slice(0, limit) + '\n[节选，完整记录在上游会话]'
+          : compacted;
+      return { id, task: parent.instruction.slice(0, 360), output };
     });
     sections.push('直接前置任务的交付记录\n' + JSON.stringify(inputs));
     if (files.length) sections.push((supportsReferences ? '前置任务写入的文件，可用 read_handoff 按 seq 读取对应版本。' : '前置任务写入的文件与可用节选。') + '\n' + JSON.stringify(files));
