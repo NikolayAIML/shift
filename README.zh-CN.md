@@ -7,19 +7,19 @@
 </p>
 
 <p align="center">
-  <strong>开源多 Agent 并行编程工作台</strong><br />
-  独特的并行编排架构 + 独创的「招名人为 AI 员工」Skill 市场机制 — 又便宜又好用，支持 macOS / Linux / Windows 本地运行。
+  <strong>高性价比多 Agent 并行编排引擎 — 便携 Skill、本地 MCP 与跨平台工作台</strong><br />
+  用隔离 Git Worktree、作用域交接与盲测交叉验证，让平价模型稳出旗舰级效果 — 一行命令接入 Claude Code / Codex / Cursor / OpenCode / Antigravity，或直接打开本地 Web / 桌面工作台。
 </p>
 
 <p align="center">
-  <a href="https://github.com/chen9965/shift/releases/tag/v0.2.1"><img src="https://img.shields.io/badge/release-v0.2.1-365ABA?style=flat-square" alt="Release v0.2.1" /></a>
+  <a href="https://github.com/chen9965/shift/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/release-v0.3.0-365ABA?style=flat-square" alt="Release v0.3.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1F2937?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-4B5563?style=flat-square" alt="macOS | Linux | Windows" />
   <a href="#benchmarks"><img src="https://img.shields.io/badge/HARD--51-94.12%25%20%C2%B7%20%240.38%2Ftask-16A34A?style=flat-square" alt="SWE-bench Pro HARD-51 94.12%" /></a>
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="#快速开始">快速开始</a> · <a href="#architecture">独特架构</a> · <a href="#skill-market">Skill 市场</a> · <a href="#benchmarks">实测基准</a>
+  <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="#快速开始">快速开始</a> · <a href="#mcp-and-skills">MCP 与 Skill</a> · <a href="#architecture">独特架构</a> · <a href="#skill-market">Skill 市场</a> · <a href="#benchmarks">实测基准</a>
 </p>
 
 <br />
@@ -29,25 +29,46 @@
 </p>
 
 ```text
-给 Shift 一个目标
-  ├─ 独特并行架构：依赖感知 DAG 自动拆解任务，独立分支同时开工
-  ├─ 名人专家员工：从内置 Skill 市场一键「录用」行业大佬方法论并编入团队
-  ├─ 隔离安全交付：每个分支在独立 Git Worktree 修改跑测，不污染主分支，高危操作硬拦截
-  └─ 统一一屏审阅：子会话进度、交互式报告与 +/- Diff 汇回同一对话 → 一键采纳
+给 Shift 一个目标（通过 Claude Code / Codex MCP、便携 Skill、CLI 或本地 Web/桌面工作台）
+  ├─ 自适应并行引擎：日常 bug 走 5 席极速对抗（2 路隔离工作树），硬骨头走 12 席 Arena v5（3 路工作树 + 差分对测）
+  ├─ 作用域精简交接：只交接结构化结论与文件回执，不重放冗长历史（更省 Token、更专注）
+  ├─ 隔离安全交付：并行分支在独立 Git Worktree 修改跑测，不污染主分支，盲测验收 + 高危操作硬拦截
+  └─ 统一回执采纳：输出干净 +/- Diff、真实花费回执一键采纳（可选实时像素办公室与双语工作台）
 ```
 
-Shift 围绕两大核心优势打造，让日常 AI 编程真正做到**又便宜又好用**：一是**独特的并行协作架构**（依赖 DAG 调度 + 作用域交接 + 隔离 Git Worktree + 自动校验回滚），让平价模型也能跑出旗舰级稳定性；二是独创的**「招名人为 AI 员工」Skill 机制与内置 Skill 市场**，把行业大佬的方法论一键录用进你的团队花名册。支持 **macOS / Linux / Windows** 本地运行。
+Shift 围绕一个核心目标打造：**让日常 AI 编程真正更便宜、更好用、性价比更高**。依托经过实测验证的**并行编排架构**（依赖 DAG 调度 + 作用域交接 + 隔离 Git Worktree + 盲测交叉校验），用 DeepSeek 或本地 Ollama 等平价模型也能跑出旗舰级稳定性。你**无需换掉正在用的主力工具**——一行命令即可作为 **便携 Skill** 或 **本地 stdio MCP** 插进 Claude Code / Codex / Cursor / OpenCode / Antigravity，也可以随时打开完整的 **macOS / Linux / Windows 本地 Web 与桌面工作台**（含中英切换、像素办公室与内置 **Skill 市场**）。
 
 ---
 
 ## 快速开始
 
-### 1. macOS / Linux / Windows · 一行命令启动本地 Web 工作台（免克隆、免下 Electron）
+<a id="mcp-and-skills"></a>
+### 1. 一行接入你正在用的 Agent（零迁移成本 · Skill + MCP）
+
+不用离开 Claude Code、Codex、Cursor、OpenCode 或 Antigravity，直接把 Shift 的高性价比并行引擎装进去：
+
+```bash
+# 安装标准便携 Skill（自动兼容 30+ 主流编程 Agent）
+npx skills add chen9965/shift
+
+# 接入零依赖本地 stdio MCP（把重活卸载给便宜模型在隔离 Git Worktree 并行求解）
+claude mcp add shift -- npx -y https://github.com/chen9965/shift/releases/download/v0.3.0/shift-run-cli-0.3.0.tgz mcp
+
+# 一键检测本机 Agent 并安装 Skill / 输出 MCP 配置
+npx -y https://github.com/chen9965/shift/releases/download/v0.3.0/shift-run-cli-0.3.0.tgz setup --install-skills
+
+# 或直接在终端运行 Shift 并行引擎
+npx -y https://github.com/chen9965/shift/releases/download/v0.3.0/shift-run-cli-0.3.0.tgz arena "修复重试退避的边界 bug" --tier fast
+```
+
+内置 4 个轻量 MCP 工具（`shift_arena_solve`、`shift_parallel_run`、`shift_run_status`、`shift_connections`），自动识别 `DEEPSEEK_API_KEY` / `OPENROUTER_API_KEY` / `OPENAI_API_KEY`、本机已登录原生客户端与本地 Ollama。
+
+### 2. macOS / Linux / Windows · 一行命令启动本地 Web 工作台（免克隆、免下 Electron）
 
 需要 Node.js 24+ 与 Git，在任意项目目录直接执行即可：
 
 ```bash
-npx -y https://github.com/chen9965/shift/releases/download/v0.2.1/shift-run-cli-0.2.1.tgz
+npx -y https://github.com/chen9965/shift/releases/download/v0.3.0/shift-run-cli-0.3.0.tgz
 ```
 
 或从源码本地构建启动：
@@ -61,9 +82,9 @@ npm run build:web
 npm run web -- --workspace /path/to/your-repo
 ```
 
-启动后自动绑定本机回环地址 `127.0.0.1`、预授权当前代码目录并在默认浏览器打开完整工作台。原生订阅（`claude`、`codex`、`opencode`、`agy`）、Ollama / LM Studio 以及通过环境变量提供的 API 密钥（如 `DEEPSEEK_API_KEY`、`OPENAI_API_KEY`）均可开箱即用。支持 `--workspace <目录>`、`--port <端口>` 与 `--no-open`（远程 SSH 转发）。
+启动后自动绑定本机回环地址 `127.0.0.1`、预授权当前代码目录并在默认浏览器打开支持 `EN / 中文` 切换的完整工作台与像素办公室。原生订阅（`claude`、`codex`、`opencode`、`agy`）、Ollama / LM Studio 以及通过环境变量提供的 API 密钥均可开箱即用。支持 `--workspace <目录>`、`--port <端口>` 与 `--no-open`（远程 SSH 转发）。
 
-### 2. Windows x64 · 原生桌面安装包
+### 3. Windows x64 · 原生桌面安装包
 
 - **让现有 AI Agent 自动安装**：直接把下面这句话贴给 Claude Code、Codex 或 OpenCode：
   ```text
@@ -71,7 +92,7 @@ npm run web -- --workspace /path/to/your-repo
   ```
 - **手动下载安装包**：前往 [GitHub Releases](https://github.com/chen9965/shift/releases) 获取 `Shift-Setup-<版本>-x64.exe`、`Install-Shift.ps1`、`Connect-Shift.ps1` 与 `SHA256SUMS`。
 
-### 3. 从源码启动原生 Electron 桌面版（macOS / Linux / Windows）
+### 4. 从源码启动原生 Electron 桌面版（macOS / Linux / Windows）
 
 ```bash
 git clone https://github.com/chen9965/shift.git
@@ -247,10 +268,11 @@ npm run desktop
 
 | 路径 | 职责 |
 | :--- | :--- |
-| [`src/cli.ts`](src/cli.ts) 与 [`src/core/native-ui.ts`](src/core/native-ui.ts) | 跨平台本地 Web 入口、默认数据目录解析与原生目录选择器 |
-| [`src/server`](src/server) | 本地编排服务、团队调度（`teams.ts` / `team-plan.ts`）、规则审批与红线护栏（`approval-policy.ts`）、四协议模型路由 |
-| [`src/shared/team.ts`](src/shared/team.ts) | 并行任务拓扑、交接与审批共享类型定义 |
-| [`desktop/src`](desktop/src) | Vue 3 工作台前端（极简工作区、并行看板、统一 Diff、模型池与规则管理） |
+| [`src/cli.ts`](src/cli.ts) 与 [`src/core/native-ui.ts`](src/core/native-ui.ts) | CLI 入口（`shift` / `shift mcp` / `shift arena` / `shift setup`）、本地 Web 启动与系统目录集成 |
+| [`src/mcp`](src/mcp) 与 [`skills/shift-arena`](skills/shift-arena/SKILL.md) | 零依赖 stdio MCP 服务端、无头并行调度运行时与标准 `skills.sh` 便携技能包 |
+| [`src/server`](src/server) | 本地编排服务、自适应 Arena 团队调度（`teams.ts` / `team-plan.ts`）、规则审批护栏（`approval-policy.ts`）、四协议模型路由 |
+| [`src/shared`](src/shared) | 并行任务拓扑、交接、裁决卡与审批共享类型定义 |
+| [`desktop/src`](desktop/src) | 中英双语（`EN / 中文`）Vue 3 工作台前端（像素办公室、可导出 PNG 裁决卡、并行看板、统一 Diff、Skill 市场与规则管理） |
 | [`desktop/electron`](desktop/electron) | Electron 桌面壳层、系统加密凭据库集成与 Windows 安装接入 |
 | [`experiments/swebench-pro`](experiments/swebench-pro/README.md) | HARD-51 离线评测脚本、51 题补丁 SHA-256 账本与验收报告 |
 

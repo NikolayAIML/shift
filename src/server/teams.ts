@@ -8,11 +8,12 @@ import { ApiError, fail, reason, type ApprovalPolicy, type Event } from './proto
 import type { Context, TeamResultQuery } from './tools.js';
 import type { Engine } from './engine.js';
 import { canIsolate } from './git.js';
+import { auditWorkspacePatch, formatPatchAuditMarkdown } from '../core/patch-audit.js';
 import { executionDirectory, openWorkSession, sessionFiles } from './work-session.js';
 import { readHandoff, type HandoffFile } from './artifacts.js';
 import { pathsOverlap } from './workspace-access.js';
 import {
-  buildShiftArenaPlan,
+  buildPresetPlan,
   captureReceipt,
   createTeam,
   automaticTeam,
@@ -71,7 +72,13 @@ export class Teams {
       if (!job || !job.taskId) return false;
       try {
         const run = this.get(job.runId);
-        if (run.preset !== 'arena') return false;
+        if (
+          run.preset !== 'arena' &&
+          run.preset !== 'arena-fast' &&
+          run.preset !== 'verify-patch' &&
+          run.preset !== 'roast-code'
+        )
+          return false;
         const task = run.tasks.find((t) => t.id === job.taskId);
         return !!task && task.access === 'read';
       } catch {
@@ -100,7 +107,7 @@ export class Teams {
     if (workerId === null) return { slot:0 };
     if (typeof workerId !== 'string') return undefined;
     const row = this.store.db.prepare(
-      "SELECT CAST(w.key AS INTEGER)+1 AS slot, json_extract(w.value,'$.employeeId') AS employee FROM team_runs r, json_each(r.data,'$.workers') w WHERE r.id=? AND json_extract(w.value,'$.id')=?"
+      "SELECT CAST(w.key AS INTEGER)+1 AS slot, COALESCE(json_extract(w.value,'$.employeeId'), json_extract(w.value,'$.avatarSeed')) AS employee FROM team_runs r, json_each(r.data,'$.workers') w WHERE r.id=? AND json_extract(w.value,'$.id')=?"
     ).get(runId, workerId);
     return row ? { slot:Number(row.slot), ...(typeof row.employee === 'string' ? { employeeId:row.employee } : {}) } : undefined;
   }
@@ -223,6 +230,7 @@ export class Teams {
       .prepare(
         `
       SELECT team_runs.id, json_extract(team_runs.data,'$.goal') AS goal, json_extract(team_runs.data,'$.status') AS status,
+        json_extract(team_runs.data,'$.preset') AS preset,
         json_extract(team_runs.data,'$.revision') AS revision,json_extract(team_runs.data,'$.parentSessionId') AS parentSessionId,updatedAt,json_array_length(team_runs.data,'$.tasks') AS total,
         notice.seq AS unreadSeq, json_extract(notice.data,'$.phase') AS unreadPhase,
         (SELECT COUNT(*) FROM json_each(team_runs.data,'$.tasks') t WHERE json_extract(t.value,'$.status')='completed') AS done
@@ -479,26 +487,37 @@ export class Teams {
     const parent = caller ?? (intent.parentSessionId ? this.store.session(intent.parentSessionId) : null);
     if (parent && (parent.connectionId === 'external' || parent.workspacePath !== intent.workspacePath || parent.mode !== intent.mode))
       fail(409, 'parent_context', '父会话的工作目录或权限已改变，请重新打开会话。');
-    const isArena = 'automatic' in intent && intent.preset === 'arena';
-    const arenaPlan =
-      isArena && planner
-        ? buildShiftArenaPlan(intent.goal, { connectionId: planner.connectionId, model: workerModel! }, Boolean(intent.readOnly))
+    const preset = 'automatic' in intent ? intent.preset : undefined;
+    const isArena = preset === 'arena' || preset === 'arena-fast';
+    const staticAuditSummary =
+      preset === 'verify-patch' && intent.workspacePath
+        ? formatPatchAuditMarkdown(await auditWorkspacePatch(intent.workspacePath))
+        : '';
+    const presetPlan =
+      preset && planner
+        ? buildPresetPlan(
+            preset,
+            intent.goal,
+            { connectionId: planner.connectionId, model: workerModel! },
+            Boolean(intent.readOnly),
+            staticAuditSummary,
+          )
         : null;
     const effectiveApprovalPolicy: ApprovalPolicy = intent.approvalPolicy ?? parent?.approvalPolicy ?? 'ask';
-    const data = arenaPlan && 'automatic' in intent
+    const data = presetPlan && preset && 'automatic' in intent
       ? {
           id: intent.id,
           goal: intent.goal,
           automatic: true,
-          preset: 'arena' as const,
+          preset,
           approvalPolicy: effectiveApprovalPolicy,
           planner: null,
-          workers: arenaPlan.workers,
+          workers: presetPlan.workers,
           preferredEmployeeIds: intent.preferredEmployeeIds,
           workspacePath: intent.workspacePath,
           mode: intent.mode,
-          tasks: arenaPlan.tasks.map(({ status: _s, attempts: _a, ...rest }) => rest),
-          finalArtifactTaskId: arenaPlan.finalArtifactTaskId,
+          tasks: presetPlan.tasks.map(({ status: _s, attempts: _a, ...rest }) => rest),
+          finalArtifactTaskId: presetPlan.finalArtifactTaskId,
         }
       : automatic
         ? { id: intent.id, goal: intent.goal, automatic: true, approvalPolicy: effectiveApprovalPolicy, planner, workers: hired, preferredEmployeeIds:intent.preferredEmployeeIds, workspacePath: intent.workspacePath, mode: intent.mode, tasks: undefined }
@@ -857,6 +876,20 @@ export class Teams {
       this.store.event(session.id, null, 'team.inputs', { files, ...(work?.paged ? { brief:{ runId:run.id, parents } } : {}) });
     }
     let prompt = work?.text ?? plannerPrompt(run, this.engine.market.available(), run.workers);
+    if (
+      (run.preset === 'arena' || run.preset === 'arena-fast') &&
+      task &&
+      (/^verifier_([abc])$/.test(task.id) || task.id === 'judge_fast')
+    ) {
+      try {
+        const audit = await auditWorkspacePatch(directory);
+        if (audit.isGit && audit.stats.filesChanged > 0) {
+          prompt += '\n\n' + formatPatchAuditMarkdown(audit);
+        }
+      } catch {
+        /* ignore non-git worktree audit error */
+      }
+    }
     if (!task && this.hasSession(run.parentSessionId)) {
       const start = this.store.db.prepare("SELECT seq FROM events WHERE sessionId=? AND turnId=? AND kind='user.message' LIMIT 1").get(run.parentSessionId, run.id);
       const context = this.store.modelContext(run.parentSessionId, Number(start?.seq ?? 0))

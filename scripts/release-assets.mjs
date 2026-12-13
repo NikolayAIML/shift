@@ -41,18 +41,23 @@ for (const name of [installer, ...assets]) {
 await writeFile(path.join(dir, 'SHA256SUMS'), lines.join('\n') + '\n');
 const url = 'https://github.com/chen9965/shift/releases/download/' + tag + '/';
 const body = [
-  '## Shift ' + tag + ' · Windows x64 安装包与跨平台本地 Web 模式',
+  '## Shift ' + tag + ' · 高性价比并行编排引擎（MCP + Portable Skill + 本地 Web/桌面工作台）',
   '',
   '[下载 Windows 安装程序](' + url + installer + ') · [交给我的 Agent 安装和配置 Shift（AGENTS.md）](' + url + 'AGENTS.md) · [SHA-256 清单](' + url + 'SHA256SUMS)',
   '',
-  'macOS / Linux / Windows 一行命令免克隆启动本地 Web 工作台（需 Node 24+）：`npx -y ' + url + 'shift-run-cli-' + version + '.tgz`。Windows 用户可直接下载上方安装程序，或把本页 `AGENTS.md` 交给正在使用的编程 Agent 自动校验 `SHA256SUMS` 并安装配置。',
+  '- **零迁移接入已有 Agent（Claude Code / Codex / Cursor / OpenCode / Antigravity）**：',
+  '  - 便携 Skill：`npx skills add chen9965/shift`',
+  '  - 本地 MCP：`claude mcp add shift -- npx -y ' + url + 'shift-run-cli-' + version + '.tgz mcp`',
+  '  - 一键检测接入：`npx -y ' + url + 'shift-run-cli-' + version + '.tgz setup`',
+  '- **macOS / Linux / Windows 一行启动本地 Web 工作台（需 Node 24+）**：`npx -y ' + url + 'shift-run-cli-' + version + '.tgz`',
+  '- **Windows x64 桌面安装包**：直接下载上方安装程序，或把本页 `AGENTS.md` 交给你的编程 Agent 自动校验 `SHA256SUMS` 并完成安装配置。',
   '',
-  '### 核心亮点',
+  '### ' + tag + ' 核心更新',
   '',
-  '- **独特的并行编排架构**：依赖感知 DAG 自动拆解任务、作用域上下文交接、独立 Git Worktree 并发修改与跑测，一屏统一 `+/-` Diff 审阅后一键采纳。',
-  '- **把行业名人招成 AI 员工 · 内置 Skill 市场**：将公开方法论 Skill 一键录用为带工牌头像和工作履历的 AI 员工并编入并行团队；开箱自带 Garry Tan（`gstack` 产品评审）与 Matt Pocock（TDD），内置市场支持从 skills.sh、GitHub 任意技能仓库与本地目录招录。',
-  '- **跨平台本地 Web 模式（macOS / Linux / Windows）**：新增 `npm run build:web && npm run web -- --workspace <仓库>` 及独立 `npm pack` 打包支持，零 Electron 下载即可在浏览器本地使用完整功能。',
-  '- **原生订阅直连与规则级安全审批**：零加价复用本机 Claude Code / Codex / OpenCode / Google Antigravity，兼容 Models.dev 280+ 四协议 API、Ollama / LM Studio 及多账户 `0ms` 故障转移；只读命令静默放行、按前缀一键「始终允许」，高危命令与 `.env`/私钥写入全模式硬拦截。',
+  '- **零依赖标准 stdio MCP 服务端（`shift mcp`）+ CLI（`shift arena` / `shift setup`）**：无需切换主力工具，直接在现有 Agent 内调用 `shift_arena_solve` / `shift_parallel_run` / `shift_run_status` / `shift_connections`，把重活甩给便宜模型在隔离 Git Worktree 并行求解并返回统一 Diff 与花费回执。',
+  '- **标准便携技能包（`skills/shift-arena`）**：支持 `npx skills add chen9965/shift`，连上 MCP 自动便宜卸载，无 MCP 时也可在宿主 Agent 内原生态跑通 Shift 作用域交接 + 隔离工作树 + 盲测差分流程。',
+  '- **自适应双档并行引擎**：新增极速高性价比 **`arena-fast`（5 席 · 2 路隔离 Worktree）** 与全量 **`arena`（12 席 v5 · 3 路隔离 Worktree + 差分对测矩阵）**，内嵌确定性 Diff 校验守住测试完整度。',
+  '- **像素虚拟办公室 + 可导出 2x PNG 裁决卡 + 全局中英双语（`EN / 中文`）**：完整保留全部桌面与 Web 工作台功能，新增实时像素工位视图、高清 PNG 裁决卡导出、一键续跑交付与顶栏一键双语切换。',
   '- **实测基准**：仅用平价 `DeepSeek V4.1 Flash` 在离线容器下跑完 SWE-bench Pro V2 HARD-51 全量 51 题取得 **`48/51 = 94.12%`**（单题不到 `$0.40`），完整 SHA-256 账本见 [experiments/swebench-pro/README.md](https://github.com/chen9965/shift/blob/' + tag + '/experiments/swebench-pro/README.md)。',
 ];
 await writeFile(path.join(dir, 'release-notes.md'), body.join('\n') + '\n');

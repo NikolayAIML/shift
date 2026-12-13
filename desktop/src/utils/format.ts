@@ -13,6 +13,7 @@ import type {
   SessionStatus,
   TeamStatus,
 } from '@/types/protocol';
+import { bi } from '@/i18n';
 
 export type StatusTone = 'run' | 'wait' | 'block' | 'done' | 'fail' | 'neutral';
 
@@ -53,11 +54,11 @@ export function formatRelativeTime(timestampMs: number | null | undefined): stri
   const diffSec = Math.max(0, Math.floor((now - timestampMs) / 1000));
 
   if (diffSec < 45) {
-    return '刚刚';
+    return bi('刚刚', 'Just now');
   }
   const diffMin = Math.floor(diffSec / 60);
   if (diffMin < 60) {
-    return `${diffMin} 分钟前`;
+    return bi(`${diffMin} 分钟前`, `${diffMin}m ago`);
   }
   const date = new Date(timestampMs);
   const nowDate = new Date(now);
@@ -170,33 +171,34 @@ export function formatRateTooltip(source?: string | null): string {
 export function formatToolDisplayName(name: string | null | undefined): string {
   const raw = (name ?? '').trim();
   if (!raw) {
-    return '工具调用';
+    return bi('工具调用', 'Tool call');
   }
   const key = raw.toLowerCase();
-  const map: Record<string, string> = {
-    run_command: '运行命令',
-    execute_command: '运行命令',
-    bash: '运行命令',
-    shell: '运行命令',
-    read_file: '读取文件',
-    view_file: '查看文件',
-    write_file: '写入文件',
-    edit_file: '编辑文件',
-    apply_patch: '应用补丁',
-    delete_file: '删除文件',
-    list_dir: '列出目录',
-    list_files: '列出文件',
-    find_files: '查找文件',
-    search_files: '搜索代码',
-    grep_search: '搜索代码',
-    glob: '匹配文件',
-    web_search: '网页搜索',
-    fetch_url: '获取网页',
-    delegate_tasks: '并行分工',
-    spawn_agent: '启动子代理',
-    update_plan: '更新计划',
+  const map: Record<string, [string, string]> = {
+    run_command: ['运行命令', 'Run command'],
+    execute_command: ['运行命令', 'Run command'],
+    bash: ['运行命令', 'Run shell'],
+    shell: ['运行命令', 'Run shell'],
+    read_file: ['读取文件', 'Read file'],
+    view_file: ['查看文件', 'View file'],
+    write_file: ['写入文件', 'Write file'],
+    edit_file: ['编辑文件', 'Edit file'],
+    apply_patch: ['应用补丁', 'Apply patch'],
+    delete_file: ['删除文件', 'Delete file'],
+    list_dir: ['列出目录', 'List directory'],
+    list_files: ['列出文件', 'List files'],
+    find_files: ['查找文件', 'Find files'],
+    search_files: ['搜索代码', 'Search code'],
+    grep_search: ['搜索代码', 'Search code'],
+    glob: ['匹配文件', 'Match files'],
+    web_search: ['网页搜索', 'Web search'],
+    fetch_url: ['获取网页', 'Fetch URL'],
+    delegate_tasks: ['并行分工', 'Delegate tasks'],
+    spawn_agent: ['启动子代理', 'Spawn agent'],
+    update_plan: ['更新计划', 'Update plan'],
   };
-  return map[key] ?? raw;
+  const pair = map[key];
+  return pair ? bi(pair[0], pair[1]) : raw;
 }
 
 export function isLiveActivityStatus(status: SessionStatus | ActivityNodeStatus): boolean {
@@ -216,29 +218,29 @@ export function getSessionStatusMeta(
   }
   switch (status) {
     case 'running':
-      return { label: '运行中', tone: 'run' };
+      return { label: bi('运行中', 'Running'), tone: 'run' };
     case 'awaiting_approval':
-      return { label: '等待审批', tone: 'wait' };
+      return { label: bi('等待审批', 'Approval'), tone: 'wait' };
     case 'pendingInit':
     case 'pending_init':
-      return { label: '初始化中', tone: 'wait' };
+      return { label: bi('初始化中', 'Starting'), tone: 'wait' };
     case 'completed':
-      return { label: '已完成', tone: 'done' };
+      return { label: bi('已完成', 'Done'), tone: 'done' };
     case 'failed':
-      return { label: '失败', tone: 'fail' };
+      return { label: bi('失败', 'Failed'), tone: 'fail' };
     case 'errored':
-      return { label: '出错', tone: 'fail' };
+      return { label: bi('出错', 'Error'), tone: 'fail' };
     case 'interrupted':
-      return { label: '已中断', tone: 'block' };
+      return { label: bi('已中断', 'Interrupted'), tone: 'block' };
     case 'cancelled':
-      return { label: '已取消', tone: 'neutral' };
+      return { label: bi('已取消', 'Stopped'), tone: 'neutral' };
     case 'shutdown':
-      return { label: '已关闭', tone: 'neutral' };
+      return { label: bi('已关闭', 'Closed'), tone: 'neutral' };
     case 'notFound':
     case 'not_found':
-      return { label: '未找到', tone: 'neutral' };
+      return { label: bi('未找到', 'Not found'), tone: 'neutral' };
     case 'idle':
-      return { label: '就绪', tone: 'neutral' };
+      return { label: bi('就绪', 'Ready'), tone: 'neutral' };
     default:
       return { label: String(status), tone: 'neutral' };
   }
@@ -252,22 +254,22 @@ export function getModeMeta(mode: SessionMode): {
   switch (mode) {
     case 'plan':
       return {
-        label: '只读规划',
-        shortLabel: '规划',
-        description: '仅分析与制定步骤，不修改文件',
+        label: bi('只读规划', 'Plan only'),
+        shortLabel: bi('规划', 'Plan'),
+        description: bi('仅分析与制定步骤，不修改文件', 'Analyze and plan without editing files'),
       };
     case 'isolated':
       return {
-        label: '隔离工作树',
-        shortLabel: '隔离',
-        description: '在独立 Git 工作树中改动，审阅后再应用（需干净 Git 仓库）',
+        label: bi('隔离工作树', 'Isolated Worktree'),
+        shortLabel: bi('隔离', 'Worktree'),
+        description: bi('在独立 Git 工作树中改动，审阅后再应用（需干净 Git 仓库）', 'Edit in an isolated Git worktree and review diff before applying'),
       };
     case 'ask':
     default:
       return {
-        label: '标准执行',
-        shortLabel: '执行',
-        description: '直接对话并按权限执行工具与修改',
+        label: bi('标准执行', 'Standard'),
+        shortLabel: bi('执行', 'Run'),
+        description: bi('直接对话并按权限执行工具与修改', 'Chat and run tools according to approval policy'),
       };
   }
 }
@@ -322,11 +324,11 @@ export function canConnectionUseCustomModel(
 export function getApprovalPolicyLabel(policy: string | null | undefined): string {
   switch (policy) {
     case 'auto-edit':
-      return '自动编辑';
+      return bi('自动编辑', 'Auto-edit');
     case 'auto':
-      return '全自动';
+      return bi('全自动', 'Full Auto');
     default:
-      return '逐项确认';
+      return bi('逐项确认', 'Ask');
   }
 }
 
@@ -498,12 +500,12 @@ export function getConnectionInferenceTone(
 export function getIntentMeta(intent: MessageIntent): { label: string; description: string } {
   switch (intent) {
     case 'plan':
-      return { label: '规划', description: '先分析方案与步骤再执行' };
+      return { label: bi('规划', 'Plan'), description: bi('先分析方案与步骤再执行', 'Plan steps before running') };
     case 'goal':
-      return { label: '目标', description: '围绕目标多轮推进直至达成或停止' };
+      return { label: bi('目标', 'Goal'), description: bi('围绕目标多轮推进直至达成或停止', 'Run autonomously until completion') };
     case 'normal':
     default:
-      return { label: '普通', description: '直接对话与常规任务' };
+      return { label: bi('普通', 'Chat'), description: bi('直接对话与常规任务', 'Standard conversation and tasks') };
   }
 }
 
@@ -512,15 +514,15 @@ export function getGoalStatusMeta(
 ): { label: string; tone: StatusTone } {
   switch (status) {
     case 'active':
-      return { label: '目标进行中', tone: 'run' };
+      return { label: bi('目标进行中', 'Goal active'), tone: 'run' };
     case 'paused':
-      return { label: '目标已暂停', tone: 'wait' };
+      return { label: bi('目标已暂停', 'Goal paused'), tone: 'wait' };
     case 'blocked':
-      return { label: '目标受阻', tone: 'block' };
+      return { label: bi('目标受阻', 'Goal blocked'), tone: 'block' };
     case 'completed':
-      return { label: '目标已完成', tone: 'done' };
+      return { label: bi('目标已完成', 'Goal completed'), tone: 'done' };
     case 'stopped':
-      return { label: '目标已停止', tone: 'neutral' };
+      return { label: bi('目标已停止', 'Goal stopped'), tone: 'neutral' };
     default:
       return { label: '', tone: 'neutral' };
   }
@@ -529,19 +531,19 @@ export function getGoalStatusMeta(
 export function getTeamStatusMeta(status: TeamStatus): { label: string; tone: StatusTone } {
   switch (status) {
     case 'planning':
-      return { label: '规划中', tone: 'run' };
+      return { label: bi('规划中', 'Planning'), tone: 'run' };
     case 'review':
-      return { label: '待确认分工', tone: 'wait' };
+      return { label: bi('待确认分工', 'Review'), tone: 'wait' };
     case 'running':
-      return { label: '执行中', tone: 'run' };
+      return { label: bi('执行中', 'Running'), tone: 'run' };
     case 'paused':
-      return { label: '已暂停', tone: 'wait' };
+      return { label: bi('已暂停', 'Paused'), tone: 'wait' };
     case 'failed':
-      return { label: '需要处理', tone: 'fail' };
+      return { label: bi('需要处理', 'Needs attention'), tone: 'fail' };
     case 'completed':
-      return { label: '已完成', tone: 'done' };
+      return { label: bi('已完成', 'Completed'), tone: 'done' };
     case 'cancelled':
-      return { label: '已停止', tone: 'neutral' };
+      return { label: bi('已停止', 'Stopped'), tone: 'neutral' };
     default:
       return { label: String(status), tone: 'neutral' };
   }

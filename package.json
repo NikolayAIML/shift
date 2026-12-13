@@ -1,7 +1,7 @@
 {
   "name": "@shift-run/cli",
-  "version": "0.2.1",
-  "description": "Local orchestration service and cross-platform web/desktop workspace for parallel coding agents.",
+  "version": "0.3.0",
+  "description": "High-ROI parallel agent orchestration engine — MCP server, portable skills, and local web/desktop workspace.",
   "keywords": [
     "ai",
     "agents",
@@ -21,6 +21,7 @@
   "main": "./dist/cli.js",
   "files": [
     "dist",
+    "skills",
     "README.md",
     "README.zh-CN.md",
     "LICENSE",

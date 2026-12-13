@@ -11,11 +11,16 @@ export interface TeamModel {
   model: string;
 }
 
+export type TeamPreset = 'arena' | 'arena-fast' | 'verify-patch' | 'roast-code' | 'yc-pitch' | 'content-studio';
+export type DreamTeamPreset = 'roast-code' | 'yc-pitch' | 'content-studio';
+
 export interface Worker extends TeamModel {
   id: string;
   name: string;
   skillId: string | null;
   employeeId?: string;
+  avatarSeed?: string;
+  role?: string;
 }
 
 export interface Assignment {
@@ -68,7 +73,7 @@ export interface PendingApprovalInfo {
 
 export interface TeamRun {
   automatic?: boolean;
-  preset?: 'arena';
+  preset?: TeamPreset;
   approvalPolicy?: 'ask' | 'auto-edit' | 'auto';
   preferredEmployeeIds?: string[];
   parentSessionId?: string;
@@ -97,7 +102,7 @@ export interface TeamRun {
   updatedAt: number;
 }
 
-export type TeamSummary = Pick<TeamRun, 'id' | 'goal' | 'status' | 'revision' | 'updatedAt'> & {
+export type TeamSummary = Pick<TeamRun, 'id' | 'goal' | 'status' | 'revision' | 'updatedAt' | 'preset'> & {
   parentSessionId?: string | null;
   done: number;
   total: number;

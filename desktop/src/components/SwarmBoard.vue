@@ -5,6 +5,9 @@ import type { TeamRun, TeamTask, TeamAttempt } from '@/types/protocol';
 import type { PreviewTarget } from '@/utils/preview';
 import ResultDocument from './ResultDocument.vue';
 import AgentPortrait from './AgentPortrait.vue';
+import { useI18n } from '@/i18n';
+
+const { t } = useI18n();
 
 const props = defineProps<{ run: TeamRun; members: boolean; currentSession?: string | null }>();
 const emit = defineEmits<{
@@ -21,14 +24,14 @@ watch(
     expanded.value = null;
   },
 );
-const states = {
-  running: '执行中',
-  completed: '已完成',
-  queued: '等待执行',
-  failed: '失败',
-  interrupted: '已中断',
-  cancelled: '已停止',
-};
+const states = computed(() => ({
+  running: t('执行中', 'Running'),
+  completed: t('已完成', 'Done'),
+  queued: t('等待执行', 'Queued'),
+  failed: t('失败', 'Failed'),
+  interrupted: t('已中断', 'Interrupted'),
+  cancelled: t('已停止', 'Stopped'),
+}));
 const people = computed(() =>
   props.run.workers.map((worker, index) => {
     const tasks = props.run.tasks.filter((t) => t.workerId === worker.id);
@@ -71,7 +74,7 @@ const posts = computed(() => {
       list.push({
         key: attempt.sessionId + '-start',
         at: attempt.startedAt,
-        author: props.run.planner ? '规划模型' : '任务分配',
+        author: props.run.planner ? t('规划模型', 'Planner') : t('任务分配', 'Assigned'),
         to: worker,
         body: task.instruction,
         task,
@@ -85,12 +88,12 @@ const posts = computed(() => {
           at: attempt.endedAt,
           author: worker,
           to: '',
-          body: attempt.error || attempt.result || states[attempt.status],
+          body: attempt.error || attempt.result || states.value[attempt.status],
           task,
           attempt,
           report: true,
           slot: person!.slot,
-          employee: person?.worker.employeeId,
+          employee: person?.worker.employeeId || person?.worker.avatarSeed,
         });
     }
   }
@@ -109,19 +112,19 @@ function time(at: number) {
       ><Search :size="15" aria-hidden="true" /><input
         v-model="query"
         type="search"
-        :aria-label="members ? '搜索成员' : '搜索看板'"
-        :placeholder="members ? '搜索成员' : '搜索看板'"
+        :aria-label="members ? t('搜索成员', 'Search members') : t('搜索看板', 'Search board')"
+        :placeholder="members ? t('搜索成员', 'Search members') : t('搜索看板', 'Search board')"
     /></label>
     <template v-if="members">
       <button
-        v-if="run.planner && matches('规划模型', run.planner.model)"
+        v-if="run.planner && matches(t('规划模型', 'Planner'), run.planner.model)"
         type="button"
         class="board-member"
         :disabled="!run.planning.at(-1)?.turnId"
         @click="emit('session', run.planning.at(-1)!.sessionId)"
       >
         <AgentPortrait :slot="0" :state="run.planning.at(-1)?.status === 'running' ? 'working' : 'settled'" /><span
-          ><b>规划模型</b><small>{{ run.planner.model }}</small></span
+          ><b>{{ t('规划模型', 'Planner') }}</b><small>{{ run.planner.model }}</small></span
         >
       </button>
       <button
@@ -135,7 +138,7 @@ function time(at: number) {
           p.attempt?.turnId ? emit('session', p.attempt.sessionId) : p.task && emit('task', p.task.id)
         "
       >
-        <AgentPortrait :slot="p.slot" :employee-id="p.worker.employeeId"
+        <AgentPortrait :slot="p.slot" :employee-id="p.worker.employeeId || p.worker.avatarSeed"
           :state="p.task && run.attention?.[p.task.id]?.approval ? 'waiting' : p.task?.status === 'running' ? 'working' : p.task?.status === 'queued' ? 'idle' : 'settled'" /><span
           ><b>{{ p.label }}</b
           ><small>{{ p.model }}</small></span
@@ -143,10 +146,10 @@ function time(at: number) {
         <small v-if="p.task" class="member-status">{{ states[p.task.status] }}</small>
       </button>
       <p
-        v-if="query && !shownPeople.length && !(run.planner && matches('规划模型', run.planner.model))"
+        v-if="query && !shownPeople.length && !(run.planner && matches(t('规划模型', 'Planner'), run.planner.model))"
         class="tw-note"
       >
-        没有匹配的成员
+        {{ t('没有匹配的成员', 'No matching members') }}
       </p>
     </template>
     <template v-else>

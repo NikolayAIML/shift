@@ -26,6 +26,9 @@ import { computed, nextTick, reactive, ref, watch } from 'vue';
 import ConnectionQuota from '@/components/ConnectionQuota.vue';
 import ProviderGlyph from '@/components/ProviderGlyph.vue';
 import { requestApi, shiftApi } from '@/services/api';
+import { useI18n } from '@/i18n';
+
+const { t } = useI18n();
 import type {
   ApiConnectionKind,
   ApprovalPolicy,
@@ -1197,39 +1200,39 @@ watch(advancedOpen, (isOpen) => {
       >
         <div class="modal-card connections-modal">
           <div class="modal-head">
-            <h2 id="conn-modal-title" class="modal-title">设置</h2>
+            <h2 id="conn-modal-title" class="modal-title">{{ t('设置', 'Settings') }}</h2>
             <button
               type="button"
               class="icon-btn interactive"
-              aria-label="关闭设置"
+              :aria-label="t('关闭设置', 'Close settings')"
               @click="emit('close')"
             >
               <X :size="18" aria-hidden="true" />
             </button>
           </div>
 
-          <nav class="settings-tabs" aria-label="设置分类">
-            <button type="button" :aria-pressed="page==='execution'" @click="emit('page','execution')">执行与审批</button>
-            <button type="button" :aria-pressed="page==='connections'" @click="emit('page','connections')">模型与连接</button>
+          <nav class="settings-tabs" :aria-label="t('设置分类', 'Settings sections')">
+            <button type="button" :aria-pressed="page==='execution'" @click="emit('page','execution')">{{ t('执行与审批', 'Execution & Safety') }}</button>
+            <button type="button" :aria-pressed="page==='connections'" @click="emit('page','connections')">{{ t('模型与连接', 'Models & Connections') }}</button>
           </nav>
           <Transition name="pane-fade" mode="out-in">
           <div v-if="page==='execution'" key="execution" class="modal-body execution-settings">
             <div class="exec-row">
               <div class="exec-row-copy">
-                <label for="execution-mode" class="exec-heading">执行模式</label>
-                <p class="exec-sub">在输入栏可随时按 <code class="exec-code">Shift+Tab</code> 快速切换执行与只读规划。</p>
+                <label for="execution-mode" class="exec-heading">{{ t('执行模式', 'Execution Mode') }}</label>
+                <p class="exec-sub">{{ t('在输入栏可随时按', 'Press') }} <code class="exec-code">Shift+Tab</code> {{ t('快速切换执行与只读规划。', 'in the composer to toggle Run vs. Read-Only Plan.') }}</p>
               </div>
               <select id="execution-mode" class="exec-select" :value="executionMode" @change="emit('executionMode',($event.target as HTMLSelectElement).value as 'normal'|'plan')">
-                <option value="normal">执行任务</option><option value="plan">只读规划</option>
+                <option value="normal">{{ t('执行任务', 'Run Tasks') }}</option><option value="plan">{{ t('只读规划', 'Plan Only') }}</option>
               </select>
             </div>
 
             <div class="exec-policy-section">
               <div class="exec-policy-head">
-                <span class="exec-heading">默认审批策略</span>
+                <span class="exec-heading">{{ t('默认审批策略', 'Default Approval Policy') }}</span>
                 <span class="exec-shortcut mono">Ctrl+Shift+A</span>
               </div>
-              <div class="exec-policy-cards" role="radiogroup" aria-label="审批策略">
+              <div class="exec-policy-cards" role="radiogroup" :aria-label="t('审批策略', 'Approval Policy')">
                 <button
                   type="button"
                   role="radio"
@@ -1239,10 +1242,10 @@ watch(advancedOpen, (isOpen) => {
                   @click="emit('approvalPolicy', 'ask')"
                 >
                   <div class="exec-policy-card-top">
-                    <span class="exec-policy-name">逐项确认</span>
+                    <span class="exec-policy-name">{{ t('逐项确认', 'Ask Each Time') }}</span>
                     <Check v-if="approvalPolicy === 'ask'" :size="14" class="exec-policy-check" aria-hidden="true" />
                   </div>
-                  <span class="exec-policy-desc">只读命令自动放行，文件写入与变更命令弹窗确认。</span>
+                  <span class="exec-policy-desc">{{ t('只读命令自动放行，文件写入与变更命令弹窗确认。', 'Auto-allow read-only commands; ask before file writes & mutations.') }}</span>
                 </button>
                 <button
                   type="button"
@@ -1253,11 +1256,11 @@ watch(advancedOpen, (isOpen) => {
                   @click="emit('approvalPolicy', 'auto-edit')"
                 >
                   <div class="exec-policy-card-top">
-                    <span class="exec-policy-name">自动编辑</span>
-                    <span class="conn-chip" data-tone="done">推荐</span>
+                    <span class="exec-policy-name">{{ t('自动编辑', 'Auto-Edit') }}</span>
+                    <span class="conn-chip" data-tone="done">{{ t('推荐', 'Recommended') }}</span>
                     <Check v-if="approvalPolicy === 'auto-edit'" :size="14" class="exec-policy-check" aria-hidden="true" />
                   </div>
-                  <span class="exec-policy-desc">自动批准工作区文件写入与测试 / 构建命令，其余命令弹窗确认。</span>
+                  <span class="exec-policy-desc">{{ t('自动批准工作区文件写入与测试 / 构建命令，其余命令弹窗确认。', 'Auto-approve workspace edits and test/build commands; ask on others.') }}</span>
                 </button>
                 <button
                   type="button"
@@ -1268,11 +1271,11 @@ watch(advancedOpen, (isOpen) => {
                   @click="emit('approvalPolicy', 'auto')"
                 >
                   <div class="exec-policy-card-top">
-                    <span class="exec-policy-name">全自动</span>
+                    <span class="exec-policy-name">{{ t('全自动', 'Full Auto') }}</span>
                     <ShieldCheck :size="13" class="exec-policy-shield" aria-hidden="true" />
                     <Check v-if="approvalPolicy === 'auto'" :size="14" class="exec-policy-check" aria-hidden="true" />
                   </div>
-                  <span class="exec-policy-desc">自动批准常规写入与命令，高危指令与敏感文件仍强制确认。</span>
+                  <span class="exec-policy-desc">{{ t('自动批准常规写入与命令，高危指令与敏感文件仍强制确认。', 'Auto-allow routine edits & commands; dangerous commands & secrets stay hard-blocked.') }}</span>
                 </button>
               </div>
               <div class="exec-guardrail-box">

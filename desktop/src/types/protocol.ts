@@ -1,10 +1,12 @@
 import type {
   Assignment,
   Attempt as BaseTeamAttempt,
+  DreamTeamPreset,
   JobStatus,
   TeamEmployee,
   TeamModel,
   TeamNotice,
+  TeamPreset,
   TeamRun as BaseTeamRun,
   TeamStatus,
   TeamSummary,
@@ -12,7 +14,18 @@ import type {
   Worker,
 } from '../../../src/shared/team';
 
-export type { TeamNotice, Assignment, JobStatus, TeamEmployee, TeamModel, TeamStatus, TeamSummary, Worker };
+export type {
+  Assignment,
+  DreamTeamPreset,
+  JobStatus,
+  TeamEmployee,
+  TeamModel,
+  TeamNotice,
+  TeamPreset,
+  TeamStatus,
+  TeamSummary,
+  Worker,
+};
 
 export interface TeamPendingApproval {
   sessionId: string;

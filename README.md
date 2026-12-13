@@ -7,19 +7,19 @@
 </p>
 
 <p align="center">
-  <strong>The open-source parallel workspace for coding agents.</strong><br />
-  A unique multi-agent architecture + hire industry experts as AI employees via the built-in Skill Market — affordable, fast, and local-first on macOS, Linux, or Windows.
+  <strong>High-ROI parallel orchestration engine for coding agents — MCP, portable Skill, and local workspace.</strong><br />
+  Get flagship-grade results from affordable models via isolated Git worktrees, scoped handoffs & blind cross-verification — plug into Claude Code, Codex, Cursor, OpenCode, or Antigravity in one command, or launch the full local Web/Desktop UI.
 </p>
 
 <p align="center">
-  <a href="https://github.com/chen9965/shift/releases/tag/v0.2.1"><img src="https://img.shields.io/badge/release-v0.2.1-365ABA?style=flat-square" alt="Release v0.2.1" /></a>
+  <a href="https://github.com/chen9965/shift/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/release-v0.3.0-365ABA?style=flat-square" alt="Release v0.3.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1F2937?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-4B5563?style=flat-square" alt="macOS | Linux | Windows" />
   <a href="#benchmarks"><img src="https://img.shields.io/badge/HARD--51-94.12%25%20%C2%B7%20%240.38%2Ftask-16A34A?style=flat-square" alt="SWE-bench Pro HARD-51 94.12%" /></a>
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="#quickstart">Quickstart</a> · <a href="#architecture">Architecture</a> · <a href="#skill-market">Skill Market</a> · <a href="#benchmarks">Benchmarks</a>
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="#quickstart">Quickstart</a> · <a href="#mcp-and-skills">MCP &amp; Skill</a> · <a href="#architecture">Architecture</a> · <a href="#skill-market">Skill Market</a> · <a href="#benchmarks">Benchmarks</a>
 </p>
 
 <br />
@@ -29,25 +29,46 @@
 </p>
 
 ```text
-Give Shift a goal
-  ├─ Unique Architecture: DAG scheduler splits dependencies; independent branches start in parallel
-  ├─ Expert Employees: Hire industry playbooks from the built-in Skill Market onto your team
-  ├─ Isolated Worktrees: Every worker edits & tests without touching main; read-only silent, danger gated
-  └─ Unified Delivery: Progress, interactive previews & +/- diffs return to one thread → adopt in one click
+Give Shift a goal (via Claude Code / Codex MCP, portable Skill, CLI, or local Web/Desktop UI)
+  ├─ Adaptive Parallel Engine: Fast 5-seat (2 worktrees) or Full 12-seat Arena v5 (3 worktrees + diff matrix)
+  ├─ Scoped Handoffs: Compact briefs + file receipts instead of replaying bloated logs (cheaper & sharper)
+  ├─ Isolated Git Worktrees: Parallel branches edit & run tests without touching main; blind spec verification
+  └─ Unified Delivery: Verified +/- diff, real token/USD receipt & 1-click adoption (plus optional Pixel Office UI)
 ```
 
-Shift is built around two ideas that make everyday AI coding **both cheap and genuinely reliable**: a **unique parallel orchestration architecture** (dependency DAG + scoped handoffs + isolated Git worktrees + automated verification) and a **Skill-powered AI Employee roster** where you can hire proven industry playbooks straight from the built-in **Skill Market**. Mix affordable models like DeepSeek or local Ollama with your existing subscriptions on **macOS, Linux, or Windows**.
+Shift is built around one core promise: **make everyday AI engineering cheaper, faster, and genuinely more reliable**. Powered by its **parallel orchestration architecture** (dependency DAG + scoped handoffs + isolated Git worktrees + blind cross-verification), affordable models like DeepSeek or local Ollama deliver flagship-grade patches at a fraction of the cost. Plug it straight into the agent you already use via **Portable Skill** or **stdio MCP**, or open the full **local Web / Desktop workspace** (with bilingual EN/ZH UI, Pixel Office view, and built-in **Skill Market**) on **macOS, Linux, or Windows**.
 
 ---
 
 ## Quickstart
 
-### 1. macOS / Linux / Windows · One-Line Local Web Workspace (No Electron download)
+<a id="mcp-and-skills"></a>
+### 1. Plug into Your Existing Agent (Zero Switching Cost · Skill + MCP)
+
+Use Shift directly inside **Claude Code, Codex, Cursor, OpenCode, or Antigravity** without leaving your daily workflow:
+
+```bash
+# Install the portable Shift Arena skill (works across 30+ coding agents)
+npx skills add chen9965/shift
+
+# Connect Shift's headless MCP server (offload tasks to cheaper models in isolated Git worktrees)
+claude mcp add shift -- npx -y https://github.com/chen9965/shift/releases/download/v0.3.0/shift-run-cli-0.3.0.tgz mcp
+
+# Auto-detect local agents and print/install setup configs
+npx -y https://github.com/chen9965/shift/releases/download/v0.3.0/shift-run-cli-0.3.0.tgz setup --install-skills
+
+# Or run Shift Arena directly from your terminal
+npx -y https://github.com/chen9965/shift/releases/download/v0.3.0/shift-run-cli-0.3.0.tgz arena "Fix retry backoff edge case" --tier fast
+```
+
+Exposes 4 zero-overhead MCP tools (`shift_arena_solve`, `shift_parallel_run`, `shift_run_status`, `shift_connections`). Set `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, or use your already signed-in native CLIs / local Ollama.
+
+### 2. macOS / Linux / Windows · One-Line Local Web Workspace (No Electron download)
 
 Requires Node.js 24+ and Git. Run directly inside any repository — zero `git clone` needed:
 
 ```bash
-npx -y https://github.com/chen9965/shift/releases/download/v0.2.1/shift-run-cli-0.2.1.tgz
+npx -y https://github.com/chen9965/shift/releases/download/v0.3.0/shift-run-cli-0.3.0.tgz
 ```
 
 Or build and run locally from source:
@@ -61,9 +82,9 @@ npm run build:web
 npm run web -- --workspace /path/to/your-repo
 ```
 
-This binds `127.0.0.1` with a one-time bootstrap token, pre-grants your current repository, and opens the full Shift workspace in your default browser. Native local subscriptions (`claude`, `codex`, `opencode`, `agy`), Ollama/LM Studio, and environment-variable API keys (e.g. `DEEPSEEK_API_KEY`, `OPENAI_API_KEY`) work out of the box. Use `--workspace <dir>`, `--port <n>` for SSH forwarding, or `--no-open` on headless hosts.
+This binds `127.0.0.1` with a one-time bootstrap token, pre-grants your current repository, and opens the full bilingual (`EN / 中文`) Shift workspace & live Pixel Office in your default browser. Native local subscriptions (`claude`, `codex`, `opencode`, `agy`), Ollama/LM Studio, and environment-variable API keys work out of the box. Use `--workspace <dir>`, `--port <n>` for SSH forwarding, or `--no-open` on headless hosts.
 
-### 2. Windows x64 · Native Desktop Installer
+### 3. Windows x64 · Native Desktop Installer
 
 - **One-prompt install via your existing coding agent** (paste into Claude Code, Codex, or OpenCode):
   ```text
@@ -71,7 +92,7 @@ This binds `127.0.0.1` with a one-time bootstrap token, pre-grants your current 
   ```
 - **Manual installer**: Download `Shift-Setup-<version>-x64.exe`, `Install-Shift.ps1`, `Connect-Shift.ps1`, and `SHA256SUMS` from [GitHub Releases](https://github.com/chen9965/shift/releases).
 
-### 3. Native Electron Desktop App from Source (macOS / Linux / Windows)
+### 4. Native Electron Desktop App from Source (macOS / Linux / Windows)
 
 ```bash
 git clone https://github.com/chen9965/shift.git
@@ -247,10 +268,11 @@ Full SHA-256 ledger and scripts: [`experiments/swebench-pro/README.md`](experime
 
 | Path | Role |
 | :--- | :--- |
-| [`src/cli.ts`](src/cli.ts) & [`src/core/native-ui.ts`](src/core/native-ui.ts) | Cross-platform local web launcher, OS data-dir & native folder picker integration |
-| [`src/server`](src/server) | Local orchestration service, scheduler (`teams.ts`, `team-plan.ts`), prefix-rule approval engine (`approval-policy.ts`), and 4-protocol router |
-| [`src/shared/team.ts`](src/shared/team.ts) | Shared DAG, handoff, and approval types |
-| [`desktop/src`](desktop/src) | Vue 3 workspace UI (composer, parallel board, diff viewer, connections & rules manager) |
+| [`src/cli.ts`](src/cli.ts) & [`src/core/native-ui.ts`](src/core/native-ui.ts) | CLI entry (`shift`, `shift mcp`, `shift arena`, `shift setup`), local web launcher & OS integrations |
+| [`src/mcp`](src/mcp) & [`skills/shift-arena`](skills/shift-arena/SKILL.md) | Zero-dependency stdio MCP server, headless parallel runtime, and portable `skills.sh` skill pack |
+| [`src/server`](src/server) | Local orchestration service, adaptive Arena scheduler (`teams.ts`, `team-plan.ts`), prefix-rule approval engine (`approval-policy.ts`), and 4-protocol router |
+| [`src/shared`](src/shared) | Shared DAG, handoff, verdict scorecard, and approval types |
+| [`desktop/src`](desktop/src) | Bilingual (`EN / 中文`) Vue 3 workspace UI (Pixel Office, shareable Verdict PNG card, DAG board, unified Diff, Skill Market & rules manager) |
 | [`desktop/electron`](desktop/electron) | Electron desktop shell, OS encrypted credential vault, and Windows installer integration |
 | [`experiments/swebench-pro`](experiments/swebench-pro/README.md) | HARD-51 offline evaluation harness, 51-task SHA-256 ledger, and audit report |
 

@@ -15,6 +15,8 @@ import ModelPickerMenu from './ModelPickerMenu.vue';
 import TeamAssignments from './TeamAssignments.vue';
 import TeamTaskGraph from './TeamTaskGraph.vue';
 import SwarmBoard from './SwarmBoard.vue';
+import PixelOffice from './PixelOffice.vue';
+import VerdictCard from './VerdictCard.vue';
 import EmployeePortrait from './EmployeePortrait.vue';
 import ResultDocument from './ResultDocument.vue';
 import type { PreviewTarget } from '@/utils/preview';
@@ -30,13 +32,20 @@ import type {
   SessionMode,
   Skill,
   TeamAttempt,
+  TeamPreset,
   TeamRun,
   TeamEmployee,
   TeamStatus,
   TeamTask,
   Worker,
 } from '@/types/protocol';
+import { parseVerdictFromRun } from '../../../src/shared/verdict';
 import { createUuid, formatApprovalPreview, getPathBasename } from '@/utils/format';
+import { getPresetBadge, useI18n } from '@/i18n';
+
+export type TeamPanelTab = 'office' | 'verdict' | 'board' | 'members' | 'team' | 'results' | 'dependencies';
+
+const { t } = useI18n();
 
 const props = defineProps<{
   connections: Connection[];
@@ -51,7 +60,7 @@ const props = defineProps<{
   goalText:string;
   currentSession?:string|null;
   changed: number;
-  returnView?: {runId:string;task:string|null;panel:'board'|'members'|'team'|'results'|'dependencies'}|null;
+  returnView?: {runId:string;task:string|null;panel:TeamPanelTab}|null;
   selectedRunId?: string | null;
   createNonce?: number;
   initialWorkspace?: string | null;
@@ -66,7 +75,7 @@ const emit = defineEmits<{
   configure: [];
   selectModel: [];
   created: [run:TeamRun];
-  session: [id:string, view?:{runId:string;task:string|null;panel:'board'|'members'|'team'|'results'|'dependencies'}];
+  session: [id:string, view?:{runId:string;task:string|null;panel:TeamPanelTab}];
   preview: [target: PreviewTarget];
   employeesChanged: [];
   prefer:[id:string];
@@ -75,17 +84,17 @@ const emit = defineEmits<{
   toast: [message: string, tone: 'neutral' | 'done' | 'fail'];
 }>();
 
-const names: Record<TeamStatus | JobStatus, string> = {
-  planning: '规划中',
-  review: '待确认分工',
-  queued: '等待执行',
-  running: '执行中',
-  paused: '已暂停',
-  failed: '需要处理',
-  interrupted: '已中断',
-  completed: '已完成',
-  cancelled: '已停止',
-};
+const names = computed<Record<TeamStatus | JobStatus, string>>(() => ({
+  planning: t('规划中', 'Planning'),
+  review: t('待确认分工', 'Review plan'),
+  queued: t('等待执行', 'Queued'),
+  running: t('执行中', 'Running'),
+  paused: t('已暂停', 'Paused'),
+  failed: t('需要处理', 'Needs attention'),
+  interrupted: t('已中断', 'Interrupted'),
+  completed: t('已完成', 'Completed'),
+  cancelled: t('已停止', 'Stopped'),
+}));
 
 const screen = ref<'new' | 'run'>('new');
 let disposed = false;
@@ -95,7 +104,7 @@ const run = ref<TeamRun | null>(null);
 // Goal editor state
 const goal=computed(()=>props.goalText);
 const custom = ref(false);
-const preset = ref<'default' | 'arena'>('default');
+const preset = ref<'default' | TeamPreset>('default');
 const autoChoice = computed(() => props.selection ?? null);
 const planned = ref(false);
 const singleSplitOptIn = ref(false);
@@ -111,10 +120,12 @@ const approvingTaskKey = ref('');
 
 // Run inspection state
 const selectedTaskId = ref<string | null>(null);
-const panelChoice = ref<'board'|'members'|'team'|'results'|'dependencies'|null>(null);
-const taskDetailOriginTab = ref<'board'|'members'|'dependencies'>('members');
-const panel = computed(() => panelChoice.value ?? 'board');
-function openTaskDetail(taskId: string, origin: 'board' | 'members' | 'dependencies') {
+const panelChoice = ref<TeamPanelTab | null>(null);
+const taskDetailOriginTab = ref<'office' | 'board' | 'members' | 'dependencies'>('office');
+const verdict = computed(() => (run.value ? parseVerdictFromRun(run.value) : null));
+const runPresetBadge = computed(() => getPresetBadge(run.value?.preset));
+const panel = computed<TeamPanelTab>(() => panelChoice.value ?? 'office');
+function openTaskDetail(taskId: string, origin: 'office' | 'board' | 'members' | 'dependencies') {
   selectedTaskId.value = taskId;
   taskDetailOriginTab.value = origin;
   panelChoice.value = 'team';
@@ -291,14 +302,14 @@ function skillNameById(skillId: string | null): string {
   return props.skills.find((s) => s.id === skillId)?.name || skillId;
 }
 
-function status(t: TeamTask): string {
+function status(tTask: TeamTask): string {
   if (
-    t.status === 'queued' &&
-    t.dependsOn.some((id) => run.value?.tasks.find((p) => p.id === id)?.status !== 'completed')
+    tTask.status === 'queued' &&
+    tTask.dependsOn.some((id) => run.value?.tasks.find((p) => p.id === id)?.status !== 'completed')
   ) {
-    return '等待前置任务';
+    return t('等待前置任务', 'Waiting on upstream');
   }
-  return names[t.status];
+  return names.value[tTask.status];
 }
 
 function pickDefaultTaskId(targetRun: TeamRun | null): string | null {
@@ -710,7 +721,7 @@ async function create(): Promise<void> {
     ...context,
     goal: cleanGoal,
     automatic: true,
-    ...(preset.value === 'arena' ? { preset: 'arena' as const } : {}),
+    ...(preset.value !== 'default' ? { preset: preset.value } : {}),
     ...(props.preferredEmployees.length ? { preferredEmployeeIds: props.preferredEmployees } : {}),
     selection: autoChoice.value,
     mode: mode.value,
@@ -811,7 +822,59 @@ function start(): Promise<boolean> | undefined {
   });
 }
 
-defineExpose({create,includeEmployee});
+async function createWithPreset(targetPreset: 'default' | TeamPreset, overrideGoal?: string): Promise<boolean> {
+  const cleanGoal = (overrideGoal ?? goal.value).trim();
+  if (!cleanGoal) {
+    emit('toast', t('请先输入目标或想法', 'Enter a goal or idea first'), 'neutral');
+    return false;
+  }
+  const choice = autoChoice.value?.model
+    ? autoChoice.value
+    : run.value?.workers[0]
+      ? { connectionId: run.value.workers[0].connectionId, model: run.value.workers[0].model }
+      : null;
+  if (!choice?.model) {
+    emit('selectModel');
+    return false;
+  }
+  const data = {
+    ...(props.parentSessionId ? { parentSessionId: props.parentSessionId } : {}),
+    ...(props.readOnly && targetPreset === 'arena' ? { readOnly: true } : {}),
+    approvalPolicy: props.approvalPolicy ?? 'ask',
+    goal: cleanGoal,
+    automatic: true as const,
+    ...(targetPreset !== 'default' ? { preset: targetPreset } : {}),
+    ...(props.preferredEmployees.length ? { preferredEmployeeIds: props.preferredEmployees } : {}),
+    selection: choice,
+    mode: mode.value,
+    workspacePath: workspace.value,
+  };
+  const ok = await mutate('/api/teams', { ...data, id: requestFor(data) });
+  if (ok) {
+    custom.value = false;
+    preset.value = 'default';
+    panelChoice.value = 'office';
+  }
+  return ok;
+}
+
+function setPresetMode(targetPreset: 'default' | TeamPreset): void {
+  custom.value = false;
+  preset.value = targetPreset;
+}
+
+async function launchShipFromVerdict(payload: { prompt: string; preset: 'arena' | 'default' }): Promise<void> {
+  emit(
+    'toast',
+    payload.preset === 'arena'
+      ? t('正在启动 Shift Arena 并行修复团队…', 'Launching Shift Arena parallel fix team…')
+      : t('正在启动并行团队落地交付…', 'Launching parallel build team…'),
+    'done',
+  );
+  await createWithPreset(payload.preset, payload.prompt);
+}
+
+defineExpose({ create, createWithPreset, setPresetMode, includeEmployee });
 </script>
 
 <template>
@@ -823,13 +886,29 @@ defineExpose({create,includeEmployee});
       <p v-if="selectedRunId && run?.id !== selectedRunId && !error" class="tw-note" role="status">正在读取分工…</p>
       <form v-else-if="screen === 'new' && !selectedRunId && composing" class="tw-editor" @submit.prevent="create">
         <fieldset class="assignment-mode">
-          <legend>分工方式</legend>
-          <label><input type="radio" name="assignment-mode" :checked="!custom && preset === 'default'" @change="custom = false; preset = 'default'" />自动分工</label>
-          <label><input type="radio" name="assignment-mode" :checked="!custom && preset === 'arena'" @change="custom = false; preset = 'arena'" />Shift Arena 对抗</label>
-          <label><input type="radio" name="assignment-mode" :checked="custom" @change="custom = true" />自定义分工</label>
+          <legend>{{ t('分工方式 & 梦之队模板', 'Team Mode & Dream Team Presets') }}</legend>
+          <label><input type="radio" name="assignment-mode" :checked="!custom && preset === 'default'" @change="custom = false; preset = 'default'" />{{ t('自动分工', 'Auto') }}</label>
+          <label><input type="radio" name="assignment-mode" :checked="!custom && preset === 'roast-code'" @change="custom = false; preset = 'roast-code'" />{{ t('代码毒舌评审', 'Code Roast') }}</label>
+          <label><input type="radio" name="assignment-mode" :checked="!custom && preset === 'yc-pitch'" @change="custom = false; preset = 'yc-pitch'" />{{ t('YC 投委会', 'YC Pitch') }}</label>
+          <label><input type="radio" name="assignment-mode" :checked="!custom && preset === 'content-studio'" @change="custom = false; preset = 'content-studio'" />{{ t('爆款内容工坊', 'Content Studio') }}</label>
+          <label><input type="radio" name="assignment-mode" :checked="!custom && preset === 'arena-fast'" @change="custom = false; preset = 'arena-fast'" />{{ t('Arena 极速 (5席)', 'Arena Fast (5-seat)') }}</label>
+          <label><input type="radio" name="assignment-mode" :checked="!custom && preset === 'arena'" @change="custom = false; preset = 'arena'" />{{ t('Arena 全量 (12席)', 'Arena Full (12-seat)') }}</label>
+          <label><input type="radio" name="assignment-mode" :checked="custom" @change="custom = true" />{{ t('自定义分工', 'Custom') }}</label>
         </fieldset>
-        <p v-if="!custom && preset === 'arena'" class="tw-note">
-          Shift Arena 对抗编排：独立工作树多路并行实现 → 规格测试与差分对测挑刺 → 终审择优合并（自动继承当前「{{ props.approvalPolicy === 'auto' ? '全自动' : props.approvalPolicy === 'auto-edit' ? '自动编辑' : '逐项确认' }}」审批护栏）。
+        <p v-if="!custom && preset === 'arena-fast'" class="tw-note">
+          {{ t('Shift Arena 极速对抗（5 席 · 2 路隔离工作树）：快速侦察 → 外科派 vs 边界派并行实现 + 盲写规格测试 → 交叉裁判合入，兼顾高性价比与极速交付。', 'Shift Arena Fast (5 seats, 2 isolated worktrees): fast scout → surgical vs. edge-case rival builds + blind spec tests → cross-audit merge.') }}
+        </p>
+        <p v-else-if="!custom && preset === 'arena'" class="tw-note">
+          {{ t('Shift Arena 对抗编排：独立工作树多路并行实现 → 规格测试与差分对测挑刺 → 终审择优合并。', 'Shift Arena: parallel isolated worktree candidates → blind spec & differential tests → cross-audit synthesis.') }}
+        </p>
+        <p v-else-if="!custom && preset === 'roast-code'" class="tw-note">
+          {{ t('代码毒舌评审团：Garry Tan 产品视角 + 极简架构官 + Matt Pocock TDD 同步只读审视，出可分享 PNG 裁决卡，支持一键切换 Arena 自动修复。', 'Code Roast & Fix: Garry Tan gstack + Minimalist Architect + Matt Pocock TDD audit in parallel, export PNG Verdict Card, and 1-click Arena fix.') }}
+        </p>
+        <p v-else-if="!custom && preset === 'yc-pitch'" class="tw-note">
+          {{ t('YC 投委会审讯（无需代码）：3 位像素评委 60 秒判录用/候补/淘汰，出毒舌评分卡，一键把重写后的官网与 MVP 原型做出来。', 'YC Pitch Panel (no code required): 3 pixel critics score & roast your idea, export PNG Verdict Card, and 1-click build the MVP Landing Page.') }}
+        </p>
+        <p v-else-if="!custom && preset === 'content-studio'" class="tw-note">
+          {{ t('爆款内容工作室（无需代码）：黄金 3 秒导演 + 标题封面官 + 毒舌观众同步拆解选题，出 5 组爆款方案，一键生成完整分镜脚本。', 'Viral Content Studio (no code required): 3s Hook Director + Title/Cover Lead + Candid Viewer sharpen your angle, then 1-click generate the storyboard script.') }}
         </p>
         <details v-if="employees.length" class="my-employees"><summary>常用代理 · {{ employees.length }}</summary>
           <div v-for="e in employees" :key="e.id" class="staff-row"><EmployeePortrait :identity="e.id" />
@@ -1011,22 +1090,22 @@ defineExpose({create,includeEmployee});
         <div class="tw-progress" role="status">
           <span :data-status="run.status" class="tw-dot"></span>
           <span>{{ names[run.status] }}</span>
-          <span v-if="run.tasks.length"> · {{ progress }}/{{ run.tasks.length }} 项完成</span>
-          <span v-if="run.preset === 'arena'" class="tw-arena-badge">Shift Arena</span>
+          <span v-if="run.tasks.length"> · {{ progress }}/{{ run.tasks.length }} {{ t('项完成', 'done') }}</span>
+          <span v-if="runPresetBadge" class="tw-arena-badge" :data-tone="runPresetBadge.tone">{{ runPresetBadge.label }}</span>
           <span v-if="run.workspacePath" class="tw-run-ws mono" :title="run.workspacePath">
             · {{ getPathBasename(run.workspacePath) }}
           </span>
           <label class="tw-policy-select">
-            <span class="sr-only">团队审批策略</span>
+            <span class="sr-only">{{ t('团队审批策略', 'Team approval policy') }}</span>
             <select
               :value="run.approvalPolicy ?? 'ask'"
               :disabled="busy"
-              aria-label="团队审批策略"
+              :aria-label="t('团队审批策略', 'Team approval policy')"
               @change="changeTeamApprovalPolicy(($event.target as HTMLSelectElement).value as ApprovalPolicy)"
             >
-              <option value="ask">逐项确认</option>
-              <option value="auto-edit">自动编辑</option>
-              <option value="auto">全自动（高危确认）</option>
+              <option value="ask">{{ t('逐项确认', 'Ask each time') }}</option>
+              <option value="auto-edit">{{ t('自动编辑', 'Auto-edit') }}</option>
+              <option value="auto">{{ t('全自动（高危确认）', 'Full Auto (guardrails)') }}</option>
             </select>
           </label>
           <button
@@ -1036,7 +1115,7 @@ defineExpose({create,includeEmployee});
             :disabled="busy"
             @click="act('stop')"
           >
-            <Square :size="13" />停止团队
+            <Square :size="13" />{{ t('停止团队', 'Stop team') }}
           </button>
         </div>
 
@@ -1066,11 +1145,13 @@ defineExpose({create,includeEmployee});
 
         <!-- Interactive Task Dependency Graph + Selected Task Inspector -->
         <template v-else-if="run.tasks.length > 0">
-          <nav class="run-tabs" aria-label="并行工作视图">
-            <button type="button" :aria-pressed="panel==='board'" @click="panelChoice='board'">看板</button>
-            <button type="button" :aria-pressed="panel==='members'||panel==='team'" @click="panelChoice='members'">成员 <small>{{run.workers.length+(run.planner?1:0)}}</small></button>
-            <button type="button" :aria-pressed="panel==='results'" @click="panelChoice='results'">交付物</button>
-            <button v-if="run.tasks.some(t=>t.dependsOn.length)" type="button" :aria-pressed="panel==='dependencies'" @click="panelChoice='dependencies'">依赖关系</button>
+          <nav class="run-tabs" :aria-label="t('并行工作视图', 'Parallel work views')">
+            <button type="button" :aria-pressed="panel==='office'" @click="panelChoice='office'">{{ t('像素办公室', 'Pixel Office') }}</button>
+            <button v-if="verdict" type="button" :aria-pressed="panel==='verdict'" @click="panelChoice='verdict'">{{ t('裁决卡', 'Verdict') }}</button>
+            <button type="button" :aria-pressed="panel==='board'" @click="panelChoice='board'">{{ t('看板', 'Board') }}</button>
+            <button type="button" :aria-pressed="panel==='members'||panel==='team'" @click="panelChoice='members'">{{ t('成员', 'Members') }} <small>{{run.workers.length+(run.planner?1:0)}}</small></button>
+            <button type="button" :aria-pressed="panel==='results'" @click="panelChoice='results'">{{ t('交付物', 'Results') }}</button>
+            <button v-if="run.tasks.some(t=>t.dependsOn.length)" type="button" :aria-pressed="panel==='dependencies'" @click="panelChoice='dependencies'">{{ t('依赖关系', 'DAG') }}</button>
           </nav>
           <section
             v-if="overlaps.length > 0 && (panel === 'board' || panel === 'results')"
@@ -1102,7 +1183,38 @@ defineExpose({create,includeEmployee});
               </li>
             </ul>
           </section>
-          <SwarmBoard :key="panel" v-if="panel==='board'||panel==='members'" :run="run" :members="panel==='members'" :current-session="currentSession" @session="viewSession" @task="id=>openTaskDetail(id, panel==='members' ? 'members' : 'board')" @preview="t=>emit('preview',t)"/>
+          <div v-if="panel==='office'" class="tw-office-stack">
+            <PixelOffice
+              :run="run"
+              :verdict="verdict"
+              :current-session="currentSession"
+              @task="id => openTaskDetail(id, 'office')"
+              @session="viewSession"
+              @open-verdict="panelChoice = 'verdict'"
+            />
+            <VerdictCard
+              v-if="verdict"
+              :run="run"
+              :verdict="verdict"
+              :busy="busy"
+              @ship="launchShipFromVerdict"
+              @toast="(msg, tone) => emit('toast', msg, tone)"
+            />
+          </div>
+          <div v-else-if="panel==='verdict' && verdict" class="tw-office-stack">
+            <VerdictCard
+              :run="run"
+              :verdict="verdict"
+              :busy="busy"
+              @ship="launchShipFromVerdict"
+              @toast="(msg, tone) => emit('toast', msg, tone)"
+            />
+            <section v-if="verdict.cleanMarkdown" class="team-delivery">
+              <header><h4>{{ t('完整评审报告', 'Full Review Report') }}</h4></header>
+              <ResultDocument :text="verdict.cleanMarkdown" @preview="target => emit('preview', target)" />
+            </section>
+          </div>
+          <SwarmBoard :key="panel" v-else-if="panel==='board'||panel==='members'" :run="run" :members="panel==='members'" :current-session="currentSession" @session="viewSession" @task="id=>openTaskDetail(id, panel==='members' ? 'members' : 'board')" @preview="t=>emit('preview',t)"/>
           <template v-else-if="panel==='results'">
 
             <p v-if="!latestOutputs.length" class="tw-note">还没有已完成的子任务。</p>
@@ -1131,7 +1243,15 @@ defineExpose({create,includeEmployee});
           </template>
           <div v-else class="board-task-details">
           <button type="button" class="tw-link" @click="panelChoice=taskDetailOriginTab">
-            {{ taskDetailOriginTab === 'board' ? '返回看板' : taskDetailOriginTab === 'dependencies' ? '返回依赖关系' : '返回成员' }}
+            {{
+              taskDetailOriginTab === 'office'
+                ? t('返回像素办公室', 'Back to Pixel Office')
+                : taskDetailOriginTab === 'board'
+                  ? t('返回看板', 'Back to Board')
+                  : taskDetailOriginTab === 'dependencies'
+                    ? t('返回依赖关系', 'Back to DAG')
+                    : t('返回成员', 'Back to Members')
+            }}
           </button>
 
 
@@ -1485,6 +1605,12 @@ defineExpose({create,includeEmployee});
   border-color: var(--line-strong);
 }
 
+.tw-office-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .tw-arena-badge {
   display: inline-flex;
   align-items: center;
@@ -1494,6 +1620,21 @@ defineExpose({create,includeEmployee});
   font-weight: 600;
   background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent);
   color: var(--accent, #2563eb);
+}
+
+.tw-arena-badge[data-tone='amber'] {
+  background: rgba(245, 158, 11, 0.16);
+  color: #f59e0b;
+}
+
+.tw-arena-badge[data-tone='emerald'] {
+  background: rgba(52, 211, 153, 0.16);
+  color: #10b981;
+}
+
+.tw-arena-badge[data-tone='sky'] {
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
 }
 
 .tw-policy-select {

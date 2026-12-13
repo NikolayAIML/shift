@@ -25,6 +25,9 @@ import {
 } from '@/services/market';
 import type { TeamEmployee } from '@/types/protocol';
 import { getSessionStatusMeta } from '@/utils/format';
+import { useI18n } from '@/i18n';
+
+const { t } = useI18n();
 
 const props = defineProps<{ employees: TeamEmployee[]; hasActiveSession?: boolean }>();
 function hired(detail: Detail) { return props.employees.find(e => e.repository === detail.repository && e.skillName === detail.name && !!e.skillId); }
@@ -167,11 +170,11 @@ const isBusy = computed(
 
 const headerTitle = computed(() => {
   if (page.value.kind === 'detail') return page.value.detail.name;
-  if (page.value.kind === 'record') return '工作记录';
+  if (page.value.kind === 'record') return t('工作记录', 'Work Record');
   if (page.value.kind === 'collection') {
     return page.value.collection.label || page.value.collection.repository;
   }
-  return '技能市场';
+  return t('技能市场 · 录用 AI 员工', 'Skill Market · Hire AI Employees');
 });
 
 function captureTrigger(event?: Event): HTMLElement | null {
@@ -742,7 +745,7 @@ onBeforeUnmount(() => {
         @click="chooseTab('discover')"
         @keydown="onTabKeydown"
       >
-        发现
+        {{ t('发现', 'Discover') }}
       </button>
       <button
         id="market-tab-installed"
@@ -756,7 +759,7 @@ onBeforeUnmount(() => {
         @click="chooseTab('installed')"
         @keydown="onTabKeydown"
       >
-        <span>已安装</span>
+        <span>{{ t('已安装', 'Installed') }}</span>
         <span v-if="installedLoaded && employees.length" class="market-tab-count">
           {{ employees.length }}
         </span>
@@ -782,8 +785,8 @@ onBeforeUnmount(() => {
             ref="searchInput"
             v-model="query"
             type="search"
-            aria-label="搜索技能或输入 GitHub 仓库"
-            placeholder="搜索技能或输入 GitHub 仓库"
+            :aria-label="t('搜索技能或输入 GitHub 仓库', 'Search skills or paste a GitHub repo')"
+            :placeholder="t('搜索技能或输入 GitHub 仓库', 'Search skills or paste a GitHub repo')"
             autocomplete="off"
             @keydown.esc="onSearchEscape"
           />
@@ -791,13 +794,13 @@ onBeforeUnmount(() => {
             v-if="query || searchTerm"
             type="button"
             class="market-clear"
-            aria-label="清除搜索"
+            :aria-label="t('清除搜索', 'Clear search')"
             @click="clearSearch"
           >
             <X :size="14" aria-hidden="true" />
           </button>
           <button type="submit" class="market-search-submit" :disabled="searchLoading">
-            搜索
+            {{ t('搜索', 'Search') }}
           </button>
         </form>
 
@@ -816,7 +819,7 @@ onBeforeUnmount(() => {
               </span>
             </template>
             <template v-else>
-              <span class="market-section-label">发现</span>
+              <span class="market-section-label">{{ t('发现', 'Discover') }}</span>
               <span
                 v-if="discoverSource"
                 class="market-fact"

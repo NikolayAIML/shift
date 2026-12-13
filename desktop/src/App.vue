@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, Check, ChevronDown, Circle, CircleDot, FileDiff, FileInput, Folder, FolderOpen, Layers, ListChecks, MessageSquare, Moon, Network, PanelRightClose, PanelRightOpen, ShieldAlert, ShieldCheck, SlidersHorizontal, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Settings, Plus, Square, Store, Sun, Trash2, X } from '@lucide/vue';
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, Check, ChevronDown, Circle, CircleDot, FileDiff, FileInput, Flame, Folder, FolderOpen, Globe, Layers, ListChecks, MessageSquare, Moon, Network, PanelRightClose, PanelRightOpen, ShieldAlert, ShieldCheck, SlidersHorizontal, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Settings, Plus, Sparkles, Square, Store, Sun, Trash2, X } from '@lucide/vue';
 import InlineArtifact from '@/components/InlineArtifact.vue';
 import AgentPortrait from '@/components/AgentPortrait.vue';
+import EmployeePortrait from '@/components/EmployeePortrait.vue';
 import ProviderGlyph from '@/components/ProviderGlyph.vue';
 import shiftMark from '../build/icon.svg';
+import { DREAM_TEAM_STARTERS, getPresetBadge, useI18n } from '@/i18n';
 import {
   computed,
   defineAsyncComponent,
@@ -50,6 +52,7 @@ import type {
   SessionSnapshot,
   ShiftEvent,
   Skill,
+  TeamPreset,
   TeamSummary,
   TeamNotice,
   TeamEmployee,
@@ -206,8 +209,12 @@ const activePopup = ref<PopupMenuKind>(null);
 const defaultModel = ref<ModelSelection | null>(null);
 const parallelIntent=ref(false);
 const preferredEmployees=ref<string[]>([]);
+const { locale, t, toggleLocale } = useI18n();
+const selectedDreamPreset = ref<TeamPreset | null>(null);
+const selectedDreamPresetBadge = computed(() => getPresetBadge(selectedDreamPreset.value));
+
 const activeMember = ref<SessionSnapshot['teamMember']>();
-const teamEditor=ref<{create:()=>Promise<void>;includeEmployee:(employee:TeamEmployee)=>Promise<boolean>}|null>(null);
+const teamEditor=ref<{create:()=>Promise<void>;createWithPreset:(preset:'default'|TeamPreset,overrideGoal?:string)=>Promise<boolean>;setPresetMode:(preset:'default'|TeamPreset)=>void;includeEmployee:(employee:TeamEmployee)=>Promise<boolean>}|null>(null);
 
 // Inspector (Diff / Plan)
 const inspectorOpen = ref(false);
@@ -390,7 +397,7 @@ const scopeSessions = computed(() => {
   const runs = new Set(sortedTeams.value.map(t => t.id));
   return new Set(sessions.value.filter(s => s.id === ownerId.value || (s.teamId && runs.has(s.teamId))).map(s => s.id));
 });
-const teamReturnView=ref<{runId:string;task:string|null;panel:'board'|'members'|'team'|'results'|'dependencies'}|null>(null);
+const teamReturnView=ref<{runId:string;task:string|null;panel:'office'|'verdict'|'board'|'members'|'team'|'results'|'dependencies'}|null>(null);
 const chosenRuns=new Map<string|null,string|null>();
 function selectRun(id:string|null) {chosenRuns.set(ownerId.value,id);activeTeamRunId.value=id;}
 const childOrigin = ref<{runId: string; fromTeam: boolean} | null>(null);
@@ -421,7 +428,7 @@ const effectiveConnection = computed<Connection | null>(() => {
 });
 const selectedModelLabel = computed(()=>{
   const choice=selectedModel.value;
-  if(!choice?.model) return '选择模型';
+  if(!choice?.model) return t('选择模型', 'Select model');
   return catalogs[choice.connectionId]?.data?.models.find(m=>m.id===choice.model)?.label || choice.model;
 });
 async function loadCatalog(id:string, refresh=false) {
@@ -507,20 +514,20 @@ watch(isSessionBusy, (busy) => {
 });
 
 const slashSelectedIndex = ref(0);
-const slashCommands = [
-  { name: '/plan', desc: '切换只读规划 / 执行模式 (Shift+Tab)' },
-  { name: '/goal', desc: '切换持续目标模式，自动推进至完成' },
-  { name: '/swarm', desc: '切换并行多代理协作 / Shift Arena' },
-  { name: '/diff', desc: '打开当前工作区文件变更检查器' },
-  { name: '/new', desc: '开启新会话（保留当前关联目录）' },
-] as const;
+const slashCommands = computed(() => [
+  { name: '/plan', desc: t('切换只读规划 / 执行模式 (Shift+Tab)', 'Toggle read-only Plan / Run mode (Shift+Tab)') },
+  { name: '/goal', desc: t('切换持续目标模式，自动推进至完成', 'Toggle autonomous Goal mode') },
+  { name: '/swarm', desc: t('切换并行多代理协作 / 梦之队办公室', 'Switch to Parallel Dream Team / Pixel Office') },
+  { name: '/diff', desc: t('打开当前工作区文件变更检查器', 'Open workspace Diff inspector') },
+  { name: '/new', desc: t('开启新会话（保留当前关联目录）', 'Start a new session (keep workspace)') },
+] as const);
 
 const slashMenuItems = computed(() => {
   if (isExternalSession.value || activePopup.value) return [];
   const raw = draftText.value;
   if (!raw.startsWith('/') || raw.includes('\n') || raw.includes(' ')) return [];
   const q = raw.toLowerCase();
-  return slashCommands.filter((c) => c.name.startsWith(q));
+  return slashCommands.value.filter((c) => c.name.startsWith(q));
 });
 
 watch(slashMenuItems, (items) => {
@@ -2000,10 +2007,51 @@ function configureParallel() {
 function cancelParallel(focusComposer = true) {
   if (isSending.value || !parallelIntent.value) return;
   parallelIntent.value = false;
+  selectedDreamPreset.value = null;
   stageMode.value = 'conversation';
   if (focusComposer) nextTick(() => composerTextareaRef.value?.focus());
 }
-async function adoptRun(run: {id:string;goal:string; parentSessionId?:string|null}) {
+async function selectDreamStarter(preset: Exclude<TeamPreset, 'arena'>, autoLaunch = false) {
+  if (isSending.value || isExternalSession.value) return;
+  const starter = DREAM_TEAM_STARTERS.find((item) => item.preset === preset);
+  if (!starter) return;
+  if (!parallelIntent.value) {
+    await startParallelFromComposer(false);
+  }
+  selectedDreamPreset.value = preset;
+  await loadTeamWorkbench();
+  await nextTick();
+  teamEditor.value?.setPresetMode(preset);
+  if (!draftText.value.trim()) {
+    draftText.value = locale.value === 'en' ? starter.sampleGoalEn : starter.sampleGoalZh;
+    await nextTick();
+    resizeComposerTextarea();
+  }
+  if (autoLaunch) {
+    const choice = selectedModel.value ?? defaultModel.value;
+    if (!choice?.model) {
+      openModelPicker();
+      return;
+    }
+    isSending.value = true;
+    try {
+      await teamEditor.value?.createWithPreset(preset, draftText.value.trim());
+    } finally {
+      isSending.value = false;
+    }
+    return;
+  }
+  await nextTick(() => {
+    composerTextareaRef.value?.focus();
+    composerTextareaRef.value?.select();
+  });
+}
+function handleToggleLocale(): void {
+  const next = toggleLocale();
+  viewStateSync.scheduleWrite('locale', next, 0);
+  pushToast(next === 'en' ? 'Switched UI language to English' : '界面语言已切换为简体中文', 'done');
+}
+async function adoptRun(run: {id:string;goal:string; parentSessionId?:string|null; preset?:TeamPreset}) {
   const origin = activeSessionId.value;
   const generation = blankGeneration.value;
   await refreshStateAndActivityQuietly();
@@ -2013,11 +2061,17 @@ async function adoptRun(run: {id:string;goal:string; parentSessionId?:string|nul
     viewStateSync.scheduleWrite('draft:'+(origin ?? 'new'),null,0);
   }
   parallelIntent.value=false;
-  stageMode.value='conversation';
+  selectedDreamPreset.value=null;
+  const openStudio = Boolean(run.preset);
+  stageMode.value = openStudio ? 'team' : 'conversation';
   if (!origin) await selectSession(run.parentSessionId,{preserveStageMode:true});
   if (activeSessionId.value === run.parentSessionId) {
     selectRun(run.id);
     teamPane.value='tasks';
+    if (openStudio) {
+      inspectorOpen.value = false;
+      stageMode.value = 'team';
+    }
   }
 }
 
@@ -2078,13 +2132,18 @@ async function initializeWorkbench(): Promise<void> {
     // Exchange #bootstrap=<token> first before issuing any GET requests
     await ensureBootstrapped();
 
-    const [stateSnap, , savedView, savedMode, savedApprovalPolicy] = await Promise.all([
+    const [stateSnap, , savedView, savedMode, savedApprovalPolicy, savedLocale] = await Promise.all([
       shiftApi.getState(),
       fetchActivity(),
       viewStateSync.read<PersistedGlobalView>('view').catch(() => null),
       viewStateSync.read<'normal'|'plan'>('execution-mode'),
       viewStateSync.read<ApprovalPolicy>('approval-policy').catch(() => null),
+      viewStateSync.read<'zh-CN'|'en'>('locale').catch(() => null),
     ]);
+    if (savedLocale === 'en' || savedLocale === 'zh-CN') {
+      locale.value = savedLocale;
+      if (typeof document !== 'undefined') document.documentElement.lang = savedLocale;
+    }
 
     sessions.value = stateSnap.sessions ?? [];
     connections.value = stateSnap.connections ?? [];
@@ -2416,7 +2475,13 @@ async function submitMessage(isRetry = false, forceInterrupt = false): Promise<v
     if (!teamEditor.value) { await loadTeamWorkbench(); await nextTick(); }
     if (!teamEditor.value || !parallelIntent.value) return;
     isSending.value=true;
-    try { await teamEditor.value.create(); } finally {isSending.value=false;}
+    try {
+      if (selectedDreamPreset.value) {
+        await teamEditor.value.createWithPreset(selectedDreamPreset.value, draftText.value.trim());
+      } else {
+        await teamEditor.value.create();
+      }
+    } finally {isSending.value=false;}
     return;
   }
   const choice=isRetry && pendingSubmission.value ? pendingSubmission.value : selectedModel.value;
@@ -3366,13 +3431,13 @@ onBeforeUnmount(() => {
           @click="startNewDraft()"
         >
           <Plus :size="18" aria-hidden="true" />
-          <span>新建会话</span>
+          <span>{{ t('新建会话', 'New Session') }}</span>
           <kbd class="kbd-hint">Ctrl+N</kbd>
         </button>
       </div>
 
       <!-- Persisted Individual Sessions List in Conversation Mode -->
-      <div class="sessions-scroll" role="list" aria-label="会话列表">
+      <div class="sessions-scroll" role="list" :aria-label="t('会话列表', 'Sessions')">
         <div v-if="initialLoading" class="sidebar-skeleton-list" aria-busy="true">
           <div class="skeleton-row"></div>
           <div class="skeleton-row"></div>
@@ -3380,7 +3445,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-else-if="individualSessions.length === 0" class="sidebar-empty">
-          暂无会话
+          {{ t('暂无会话', 'No sessions yet') }}
         </div>
 
         <div
@@ -3466,34 +3531,34 @@ onBeforeUnmount(() => {
 
       <!-- Sidebar Footer Actions -->
       <div class="sidebar-footer">
-        <button type="button" class="footer-action interactive" title="技能市场" aria-label="技能市场" @click="openMarket">
-          <Store :size="18" aria-hidden="true" /><span>技能市场</span>
+        <button type="button" class="footer-action interactive" :title="t('技能市场', 'Skill Market')" :aria-label="t('技能市场', 'Skill Market')" @click="openMarket">
+          <Store :size="18" aria-hidden="true" /><span>{{ t('技能市场', 'Skills') }}</span>
         </button>
         <button
           type="button"
           class="footer-action interactive"
-          title="设置"
+          :title="t('设置', 'Settings')"
           @click="settingsPage='execution';showConnectionsModal = true"
         >
           <Settings :size="18" aria-hidden="true" />
-          <span>设置</span>
+          <span>{{ t('设置', 'Settings') }}</span>
         </button>
 
         <button
           type="button"
           class="footer-action interactive"
-          title="导入本地 Codex / Claude JSONL 会话记录"
+          :title="t('导入本地 Codex / Claude JSONL 会话记录', 'Import local Codex / Claude JSONL transcript')"
           @click="handleImportTranscript"
         >
           <FileInput :size="18" aria-hidden="true" />
-          <span>导入</span>
+          <span>{{ t('导入', 'Import') }}</span>
         </button>
 
         <button
           type="button"
           class="icon-btn interactive"
-          :title="theme === 'dark' ? '切换为浅色外观' : '切换为深色外观'"
-          :aria-label="theme === 'dark' ? '切换为浅色外观' : '切换为深色外观'"
+          :title="theme === 'dark' ? t('切换为浅色外观', 'Switch to light theme') : t('切换为深色外观', 'Switch to dark theme')"
+          :aria-label="theme === 'dark' ? t('切换为浅色外观', 'Switch to light theme') : t('切换为深色外观', 'Switch to dark theme')"
           @click="toggleTheme"
         >
           <Sun v-if="theme === 'dark'" :size="18" aria-hidden="true" />
@@ -3531,7 +3596,7 @@ onBeforeUnmount(() => {
               @click="returnFromChild"
             >
               <ArrowLeft :size="15" aria-hidden="true" />
-              <span>{{ childOrigin && !childOrigin.fromTeam ? '返回主对话' : '返回分工' }}</span>
+              <span>{{ childOrigin && !childOrigin.fromTeam ? t('返回主对话', 'Back to Chat') : t('返回像素办公室', 'Back to Studio') }}</span>
             </button>
 
             <AgentPortrait v-if="activeMember && activeSession.teamId" :slot="activeMember.slot" :employee-id="activeMember.employeeId" :size="32" :state="pendingApprovals.length ? 'waiting' : activeSession.status === 'running' ? 'working' : 'settled'" />
@@ -3602,22 +3667,22 @@ onBeforeUnmount(() => {
               <button
                 type="button"
                 class="workspace-chip-switch interactive"
-                title="更换目录"
-                aria-label="更换目录"
+                :title="t('更换目录', 'Change folder')"
+                :aria-label="t('更换目录', 'Change folder')"
                 @click="handlePickOrAttachWorkspace"
               >
-                更换
+                {{ t('更换', 'Switch') }}
               </button>
             </div>
             <button
               v-else
               type="button"
               class="btn btn-ghost interactive"
-              title="选择目录"
+              :title="t('选择目录', 'Select folder')"
               @click="handlePickOrAttachWorkspace"
             >
               <FolderOpen :size="18" aria-hidden="true" />
-              <span>选择目录</span>
+              <span>{{ t('选择目录', 'Folder') }}</span>
             </button>
 
             <!-- Plan & Usage Inspector Button -->
@@ -3630,7 +3695,7 @@ onBeforeUnmount(() => {
             >
               <ListChecks :size="18" aria-hidden="true" />
               <span>
-                进度{{ planSummary ? ` ${planSummary.completed}/${planSummary.total}` : '' }}
+                {{ t('进度', 'Plan') }}{{ planSummary ? ` ${planSummary.completed}/${planSummary.total}` : '' }}
               </span>
             </button>
 
@@ -3643,11 +3708,22 @@ onBeforeUnmount(() => {
               @click="openInspector('diff')"
             >
               <FileDiff :size="18" aria-hidden="true" />
-              <span>变更{{ diffData?.files?.length ? ` · ${diffData.files.length}` : '' }}</span>
+              <span>{{ t('变更', 'Diff') }}{{ diffData?.files?.length ? ` · ${diffData.files.length}` : '' }}</span>
             </button>
           </template>
 
-          <button v-if="hasParallelWork && !parallelIntent" type="button" class="icon-btn interactive" aria-controls="swarm-pane" :title="showTeamPane ? '收起并行看板' : '查看并行看板'" aria-label="并行看板" :aria-expanded="showTeamPane" @click="showTeamPane ? stageMode='conversation' : enterParallel()">
+          <button
+            type="button"
+            class="locale-toggle-btn interactive"
+            :title="t('切换为英文界面', 'Switch UI to Chinese')"
+            :aria-label="t('切换界面语言', 'Switch UI language')"
+            @click="handleToggleLocale"
+          >
+            <Globe :size="14" aria-hidden="true" />
+            <span class="mono">{{ locale === 'en' ? '中文' : 'EN' }}</span>
+          </button>
+
+          <button v-if="hasParallelWork && !parallelIntent" type="button" class="icon-btn interactive" aria-controls="swarm-pane" :title="showTeamPane ? t('收起像素办公室', 'Close Pixel Office') : t('打开像素办公室', 'Open Pixel Office')" :aria-label="t('像素办公室', 'Pixel Office')" :aria-expanded="showTeamPane" @click="showTeamPane ? stageMode='conversation' : enterParallel()">
             <component :is="showTeamPane ? PanelRightClose : PanelRightOpen" :size="18" aria-hidden="true" />
           </button>
           <!-- Clearance spacer for Windows native caption controls -->
@@ -3679,16 +3755,64 @@ onBeforeUnmount(() => {
             <div class="empty-hero-brand">
               <img class="empty-hero-mark" :src="shiftMark" width="38" height="38" alt="" />
               <span class="empty-hero-name">Shift</span>
+              <span class="empty-hero-badge mono">ROAST &amp; SHIP</span>
             </div>
+            <p class="empty-hero-sub">
+              {{
+                t(
+                  '把行业大佬招进你的本地像素 AI 办公室 · 毒舌评审 + 一键真交付',
+                  'Hire industry legends into your local Pixel AI Office · Roast & Ship',
+                )
+              }}
+            </p>
             <button
               v-if="!initialLoading && !connections.some((c) => c.available)"
               type="button"
               class="empty-hero-cta"
               @click="settingsPage = 'connections'; showConnectionsModal = true"
             >
-              <span>尚未连接模型 · 支持本机订阅与 280+ API</span>
-              <span class="empty-hero-cta-action">去连接 →</span>
+              <span>{{ t('尚未连接模型 · 支持本机订阅与 280+ API', 'No model connected yet · Reuse local subscriptions or 280+ APIs') }}</span>
+              <span class="empty-hero-cta-action">{{ t('去连接 →', 'Connect →') }}</span>
             </button>
+
+            <!-- 1-Click Pixel Dream Team Starters (Coding + Pitch + Content) -->
+            <div class="dream-starter-grid" :aria-label="t('一键启动像素梦之队', 'Quick-launch Pixel Dream Teams')">
+              <article
+                v-for="starter in DREAM_TEAM_STARTERS"
+                :key="starter.preset"
+                class="dream-card"
+                :data-selected="selectedDreamPreset === starter.preset"
+                @click="selectDreamStarter(starter.preset, false)"
+              >
+                <div class="dream-card-top">
+                  <span class="dream-card-tag mono">{{ locale === 'en' ? starter.tagEn : starter.tagZh }}</span>
+                  <div class="dream-card-avatars" aria-hidden="true">
+                    <EmployeePortrait
+                      v-for="seed in starter.seeds"
+                      :key="seed"
+                      :identity="seed"
+                    />
+                  </div>
+                </div>
+                <h3 class="dream-card-title">{{ locale === 'en' ? starter.titleEn : starter.titleZh }}</h3>
+                <p class="dream-card-desc">{{ locale === 'en' ? starter.descEn : starter.descZh }}</p>
+                <div class="dream-card-foot">
+                  <span class="dream-card-seats">
+                    <Sparkles :size="12" aria-hidden="true" />
+                    {{ (locale === 'en' ? starter.seatsEn : starter.seatsZh).join(' · ') }}
+                  </span>
+                  <button
+                    type="button"
+                    class="dream-card-go interactive"
+                    :disabled="isSending"
+                    @click.stop="selectDreamStarter(starter.preset, true)"
+                  >
+                    <Flame :size="12" aria-hidden="true" />
+                    <span>{{ t('开评', 'Launch') }}</span>
+                  </button>
+                </div>
+              </article>
+            </div>
           </div>
 
           <!-- ============================================================ -->
@@ -4157,12 +4281,17 @@ onBeforeUnmount(() => {
         <footer key="persistent-composer-dock" class="composer-dock" aria-label="输入区">
           <div class="composer-frame">
             <div v-if="isCenteredComposer || parallelIntent" class="composer-mode-row">
-              <fieldset v-if="isCenteredComposer" class="composer-modes" aria-label="工作模式" :disabled="isSending" :data-parallel="parallelIntent">
-                <label><input type="radio" name="work-mode" :checked="!parallelIntent" @change="cancelParallel(false)" /><MessageSquare :size="15" aria-hidden="true" />对话</label>
-                <label><input type="radio" name="work-mode" :checked="parallelIntent" @change="startParallelFromComposer(false)" /><Network :size="15" aria-hidden="true" />并行</label>
+              <fieldset v-if="isCenteredComposer" class="composer-modes" :aria-label="t('工作模式', 'Work mode')" :disabled="isSending" :data-parallel="parallelIntent">
+                <label><input type="radio" name="work-mode" :checked="!parallelIntent" @change="cancelParallel(false)" /><MessageSquare :size="15" aria-hidden="true" />{{ t('对话', 'Chat') }}</label>
+                <label><input type="radio" name="work-mode" :checked="parallelIntent" @change="startParallelFromComposer(false)" /><Network :size="15" aria-hidden="true" />{{ t('并行', 'Parallel') }}</label>
               </fieldset>
-              <span v-else class="parallel-token"><Network :size="14" />并行<button type="button" aria-label="取消并行任务草稿" :disabled="isSending" @click="cancelParallel()"><X :size="12" /></button></span>
-              <Transition name="mode-action"><button v-if="parallelIntent" type="button" class="mode-config" aria-controls="swarm-pane" :aria-expanded="showTeamPane" @click="showTeamPane ? stageMode='conversation' : configureParallel()"><SlidersHorizontal :size="14" />配置分工<span v-if="preferredEmployees.length"> · {{preferredEmployees.length}} 个常用代理</span></button></Transition>
+              <span v-else class="parallel-token"><Network :size="14" />{{ t('并行', 'Parallel') }}<button type="button" :aria-label="t('取消并行任务草稿', 'Cancel parallel draft')" :disabled="isSending" @click="cancelParallel()"><X :size="12" /></button></span>
+              <span v-if="parallelIntent && selectedDreamPresetBadge" class="dream-preset-chip">
+                <Flame :size="12" aria-hidden="true" />
+                {{ selectedDreamPresetBadge.label }}
+                <button type="button" :aria-label="t('清除梦之队模板', 'Clear Dream Team preset')" @click="selectedDreamPreset = null; teamEditor?.setPresetMode('default')"><X :size="11" /></button>
+              </span>
+              <Transition name="mode-action"><button v-if="parallelIntent" type="button" class="mode-config" aria-controls="swarm-pane" :aria-expanded="showTeamPane" @click="showTeamPane ? stageMode='conversation' : configureParallel()"><SlidersHorizontal :size="14" />{{ t('配置分工', 'Team Setup') }}<span v-if="preferredEmployees.length"> · {{preferredEmployees.length}} {{ t('个常用代理', 'hired') }}</span></button></Transition>
             </div>
             <div v-if="!isExternalSession && (effectiveWorkspacePath || (!parallelIntent && (effectiveSkill || draftIntent !== 'normal')) || effectiveMode === 'isolated' || executionMode === 'plan')"
               class="composer-context-bar" aria-label="当前任务选项">
@@ -4345,14 +4474,18 @@ onBeforeUnmount(() => {
                 rows="2"
                 :placeholder="
                   isContinuingSession && isSessionBusy
-                    ? '运行中 — 输入补充指令并按 Enter 将中断当前步骤并调整，或按 Esc 停止…'
+                    ? t('运行中 — 输入补充指令并按 Enter 将中断当前步骤并调整，或按 Esc 停止…', 'Running — type follow-up & press Enter to steer, or Esc to stop…')
                     : parallelIntent
-                      ? '描述目标，由并行团队协同推进…'
+                      ? selectedDreamPreset === 'yc-pitch'
+                        ? t('写下你的产品/创业想法（一句话也行），投委会像素大佬马上开评…', 'Describe your startup idea in 1–3 sentences for the YC Pitch Panel…')
+                        : selectedDreamPreset === 'content-studio'
+                          ? t('粘贴你的视频选题或脚本草稿，爆款内容工作室马上出钩子和封面…', 'Paste your video topic or draft script for the Viral Content Studio…')
+                          : t('描述目标或粘贴代码/想法，由像素并行团队协同推进…', 'Describe your goal for the Parallel Dream Team…')
                       : executionMode === 'plan'
-                        ? '只读规划模式 — 描述需求以制定方案（按 Shift+Tab 切回执行）…'
+                        ? t('只读规划模式 — 描述需求以制定方案（按 Shift+Tab 切回执行）…', 'Plan mode (read-only) — describe your task to plan (Shift+Tab to run)…')
                         : draftIntent === 'goal'
-                          ? '描述持续目标与完成标准…'
-                          : '输入任务，输入 / 查看快捷指令…'
+                          ? t('描述持续目标与完成标准…', 'Describe your autonomous goal and completion criteria…')
+                          : t('输入任务，或点击上方像素梦之队卡片一键开评，输入 / 查看指令…', 'Type a task, pick a Pixel Dream Team above, or type / for commands…')
                 "
                 :aria-label="parallelIntent ? '并行任务' : draftIntent === 'goal' ? '目标内容' : '任务输入'"
                 @input="resizeComposerTextarea"
@@ -4412,7 +4545,7 @@ onBeforeUnmount(() => {
                     @click="toggleExecutionMode()"
                   >
                     <ListChecks :size="14" aria-hidden="true" />
-                    <span>{{ executionMode === 'plan' ? '只读规划' : '执行' }}</span>
+                    <span>{{ executionMode === 'plan' ? t('只读规划', 'Plan') : t('执行', 'Run') }}</span>
                   </button>
                   <div class="popup-anchor">
                     <button
@@ -4455,10 +4588,10 @@ onBeforeUnmount(() => {
                           @click="saveApprovalPolicy('ask'); closeActivePopupAndRestoreFocus()"
                         >
                           <div class="approval-popover-row">
-                            <span class="approval-popover-title">逐项确认</span>
+                            <span class="approval-popover-title">{{ t('逐项确认', 'Ask each time') }}</span>
                             <Check v-if="effectiveApprovalPolicy === 'ask'" :size="14" class="approval-popover-check" aria-hidden="true" />
                           </div>
-                          <span class="approval-popover-desc">只读命令自动放行，写入与变更命令确认</span>
+                          <span class="approval-popover-desc">{{ t('只读命令自动放行，写入与变更命令确认', 'Auto-allow read-only commands; ask before edits & writes') }}</span>
                         </button>
                         <button
                           type="button"
@@ -4469,11 +4602,11 @@ onBeforeUnmount(() => {
                           @click="saveApprovalPolicy('auto-edit'); closeActivePopupAndRestoreFocus()"
                         >
                           <div class="approval-popover-row">
-                            <span class="approval-popover-title">自动编辑</span>
-                            <span class="approval-popover-badge">推荐</span>
+                            <span class="approval-popover-title">{{ t('自动编辑', 'Auto-edit') }}</span>
+                            <span class="approval-popover-badge">{{ t('推荐', 'Recommended') }}</span>
                             <Check v-if="effectiveApprovalPolicy === 'auto-edit'" :size="14" class="approval-popover-check" aria-hidden="true" />
                           </div>
-                          <span class="approval-popover-desc">自动批准工作区改写与测试 / 构建</span>
+                          <span class="approval-popover-desc">{{ t('自动批准工作区改写与测试 / 构建', 'Auto-approve workspace edits and test/build commands') }}</span>
                         </button>
                         <button
                           type="button"
@@ -4484,10 +4617,10 @@ onBeforeUnmount(() => {
                           @click="saveApprovalPolicy('auto'); closeActivePopupAndRestoreFocus()"
                         >
                           <div class="approval-popover-row">
-                            <span class="approval-popover-title">全自动</span>
+                            <span class="approval-popover-title">{{ t('全自动', 'Full Auto') }}</span>
                             <Check v-if="effectiveApprovalPolicy === 'auto'" :size="14" class="approval-popover-check" aria-hidden="true" />
                           </div>
-                          <span class="approval-popover-desc">放行常规操作，高危指令与敏感文件仍拦截</span>
+                          <span class="approval-popover-desc">{{ t('放行常规操作，高危指令与敏感文件仍拦截', 'Allow routine ops; hard-block dangerous commands & secrets') }}</span>
                         </button>
                       </div>
                     </AnchoredPopover>
@@ -4565,10 +4698,10 @@ onBeforeUnmount(() => {
         <!-- 3. RIGHT CONTEXTUAL INSPECTOR (Diff / Review / Apply / Plan) -->
         <!-- ============================================================ -->
         <Transition name="swarm-panel">
-        <aside v-show="showTeamPane" id="swarm-pane" class="swarm-pane" aria-label="并行面板">
-          <header class="swarm-pane-head"><b>{{ parallelIntent ? '分工设置' : '并行看板' }}</b>
-            <select v-if="!parallelIntent && sortedTeams.length>1" aria-label="本会话的并行任务" :value="activeTeamRunId ?? ''" @change="parallelIntent=false;openTeamGoalFromSidebar(($event.target as HTMLSelectElement).value)"><option disabled value="">选择分工</option><option v-for="t in sortedTeams" :key="t.id" :value="t.id">{{ t.goal }}</option></select>
-            <button class="icon-btn interactive" aria-label="关闭并行面板" @click="stageMode='conversation'"><X :size="16" /></button></header>
+        <aside v-show="showTeamPane" id="swarm-pane" class="swarm-pane" :aria-label="t('像素办公室与并行面板', 'Pixel Office & Parallel Studio')">
+          <header class="swarm-pane-head"><b>{{ parallelIntent ? t('梦之队与分工设置', 'Dream Team Setup') : t('像素办公室 · 并行工作室', 'Pixel Office · Studio') }}</b>
+            <select v-if="!parallelIntent && sortedTeams.length>1" :aria-label="t('本会话的并行任务', 'Team runs in session')" :value="activeTeamRunId ?? ''" @change="parallelIntent=false;openTeamGoalFromSidebar(($event.target as HTMLSelectElement).value)"><option disabled value="">{{ t('选择分工', 'Select run') }}</option><option v-for="tItem in sortedTeams" :key="tItem.id" :value="tItem.id">{{ tItem.goal }}</option></select>
+            <button class="icon-btn interactive" :aria-label="t('关闭并行面板', 'Close studio panel')" @click="stageMode='conversation'"><X :size="16" /></button></header>
           <div v-if="showTeamPane && !parallelIntent && sortedTeams.length && hasNativeAgents" class="team-view-switch" aria-label="并行视图">
             <button :aria-pressed="teamPane==='tasks'" @click="teamPane='tasks'">团队任务</button>
             <button :aria-pressed="teamPane==='graph'" @click="teamPane='graph';fetchActivity()">原生子代理</button>
@@ -4922,7 +5055,7 @@ onBeforeUnmount(() => {
                   loadSessionDiff();
                 "
               >
-                文件变更
+                {{ t('文件变更', 'Changes') }}
               </button>
               <button
                 type="button"
@@ -4932,7 +5065,7 @@ onBeforeUnmount(() => {
                 :class="{ 'insp-tab--active': inspectorTab === 'plan' }"
                 @click="inspectorTab = 'plan'"
               >
-                进度与用量
+                {{ t('进度与用量', 'Plan & Usage') }}
               </button>
             </div>
 
@@ -8173,13 +8306,249 @@ onBeforeUnmount(() => {
   }
 }
 
+/* ── Locale Toggle & Dream Team Starters (v0.3.0) ───────────────────────── */
+
+.locale-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg-subtle);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
+}
+
+.locale-toggle-btn:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+
+.empty-hero {
+  width: 100%;
+  max-width: 820px;
+}
+
+.empty-hero-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background: rgba(56, 189, 248, 0.14);
+  color: #0284c7;
+  border: 1px solid rgba(56, 189, 248, 0.34);
+}
+
+:global(.dark) .empty-hero-badge {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.15);
+}
+
+.empty-hero-sub {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.45;
+}
+
+.dream-starter-grid {
+  width: 100%;
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.dream-card {
+  position: relative;
+  padding: 12px 13px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  cursor: pointer;
+  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+:global(.dark) .dream-card {
+  background: linear-gradient(180deg, #0f1621 0%, #0a0f15 100%);
+  border-color: rgba(56, 189, 248, 0.22);
+}
+
+.dream-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(56, 189, 248, 0.58);
+  box-shadow: 0 10px 26px rgba(2, 6, 12, 0.16);
+}
+
+.dream-card[data-selected='true'] {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35), 0 10px 26px rgba(56, 189, 248, 0.14);
+}
+
+.dream-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dream-card-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:global(.dark) .dream-card-tag {
+  color: #fbbf24;
+}
+
+.dream-card-avatars {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.dream-card-avatars :deep(.employee-portrait) {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  margin-left: -5px;
+  border: 1.5px solid var(--surface);
+  background: #0a0f15;
+}
+
+.dream-card-avatars :deep(.employee-portrait:first-child) {
+  margin-left: 0;
+}
+
+.dream-card-avatars :deep(img) {
+  width: 22px;
+  height: 22px;
+}
+
+.dream-card-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.dream-card-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.48;
+  color: var(--muted);
+  flex: 1;
+}
+
+.dream-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
+
+.dream-card-seats {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.dream-card-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.16), rgba(16, 185, 129, 0.18));
+  color: #0284c7;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+:global(.dark) .dream-card-go {
+  color: #34d399;
+}
+
+.dream-card-go:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0284c7, #059669);
+  color: #ffffff;
+}
+
+.dream-preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: rgba(245, 158, 11, 0.15);
+  color: #d97706;
+  border: 1px solid rgba(245, 158, 11, 0.36);
+}
+
+:global(.dark) .dream-preset-chip {
+  color: #fbbf24;
+}
+
+.dream-preset-chip button {
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+
+@media (max-width: 820px) {
+  .dream-starter-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spatial-edge--live {
     animation: none;
   }
 
   .composer-goal-input,
-  .session-delete-trigger {
+  .session-delete-trigger,
+  .dream-card {
     transition: none;
   }
 }
