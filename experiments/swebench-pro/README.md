@@ -1,24 +1,41 @@
-# Shift × SWE-bench Pro V2 (`HARD-51`) Locked-Protocol Evaluation Harness & Audit Ledger
+# Shift Arena v5 on SWE-bench Pro V2 HARD-51
 
-Zero-drift, fully auditable evaluation runner and verified **51 / 51 full-sweep report** for **Shift Arena v5 (`v5-cleanroom-difftest`)** on Scale Labs' official **SWE-bench Pro V2 `HARD-51`** benchmark using **only DeepSeek V4.1 Flash (`deepseek-v4.1-flash`)**.
+This is a project-reported run of the [evaluation runner](runner.mjs) with DeepSeek V4.1 Flash on a 51-task subset. It covers 11 repositories. The [desktop and CLI plans](../../src/server/team-plan.ts) share the strategy but use a different execution environment.
 
----
+| Measure | Result |
+| --- | --- |
+| Resolved | 48/51 (94.12%) |
+| API list-price estimate | $32.53 total · $0.64 per attempted task |
+| OpenCode Go allowance equivalent | $19.52 total · $0.38 per attempted task |
+| Misses | #7 Ansible, #18 Flipt, #48 qutebrowser |
+| Candidate C selected as fallback | #15 Flipt and #33 Open Library |
+| Refinement rolled back | #39 Navidrome |
 
-## Final Verified Results (Full `51 / 51` Sweep · Dec 7, 2026)
+Both cost columns describe the same run. They exclude compute, hosting and subscription fees. Neither is an invoice. The denominator includes the three failed tasks. Published rows are rounded to thousandths of a dollar.
 
-| Metric | Measured Result |
-| :--- | :--- |
-| **Clean Graded Score** | **`48 / 51 = 94.12%`** (Raw: `48 / 51 = 94.12%`) |
-| **Global Ranking (vs Scale Labs Public HARD-51 · 18 Models)** | **Sole `#2` on public board** — behind only Claude Opus 5 (`98.0%`), ahead of Claude Fable 5.1 (`92.2%`, `+1.92%`), Gemini 4 Argon (`92.16%`, `+1.96%`), GPT-6 Astra (`90.2%`, `+3.92%`), Claude Sonnet 5 (`88.2%`, `+5.92%`), and Single-Agent DeepSeek V4.1 Flash (`88.2%`, **`+5.92%` pure harness lift**) |
-| **Verification Timeouts / Infra Errors** | **`0`** verify timeouts · **`0`** infra errors |
-| **Total / Avg API List Cost** | `$32.53` total · `$0.638` / task |
-| **Total / Avg OpenCode Go Allowance** | **`$19.52` total · `$0.383` / task (~¥2.76)** |
-| **Sticky Session Prompt Cache Hit Rate** | **`93.76%`** (`x-opencode-session`) |
-| **Real Guardrail Saves (`+5.88%` net lift)** | **3 tasks**: `navidrome-874b` (Monotonic Rollback Guard), `flipt-524f` (Passing-Rival Fallback C), `openlibrary-6302` (Passing-Rival Fallback C) |
-| **Honest Fails Disclosed (`3 / 51`)** | `ansible-de58`, `flipt-cd18`, `qutebrowser-c09e` |
-| **Closing Streak** | **13 consecutive pristine passes** (including `5 / 5 = 100.0%` on `protonmail/webclients`) |
+## What you can check
 
-> **Leaderboard Coverage Note (Verified Dec 7, 2026):** External reference scores come from the 18 models currently published on Scale Labs' public `swe_bench_pro_public_v2` HARD-51 leaderboard (`https://labs.scale.com/leaderboard/swe_bench_pro_public_v2`). Newer late-2026 frontier models (such as **Claude Opus 5.5**, **Claude Fable 5.2**, **GPT-6.2 Astra**, and **Gemini 4 Neon**) have not yet been published on that public HARD-51 split. Shift itself also supports connecting those newer models via native subscriptions or 4-protocol APIs.
+From the repository root with Node.js, run the following offline. It reads the table below, checks row identities and counts, prints both cost totals and lists every miss and intervention. Add the optional flag to print the task IDs for a new run.
+
+```sh
+node experiments/swebench-pro/ledger.mjs
+node experiments/swebench-pro/ledger.mjs --ids
+```
+
+The table includes 12-character patch hash prefixes. This checkout does not contain the original patches, per-call receipts or raw verifier logs. Recounting the table cannot independently validate the grades. The run has no paired single-agent results here, so we cannot attribute a specific uplift or speedup to parallelism or identify which tasks a solo run would have missed. This is not an official leaderboard submission.
+
+## How the run worked
+
+1. **Physically offline solve container**: Every solve container runs with `docker run --network none` and never mounts `/tests` or `/solution`.
+2. **Exact official task surface**: Prompts come verbatim from `scaleapi/SWE-bench_Pro-os/v2/tasks/<instance_id>/instruction.md` and run on the exact official `ghcr.io/scaleapi/swe-bench_pro-v2:<instance_id>` images.
+3. **Authoritative pristine re-grade**: After solving, all solve containers are destroyed (`docker rm -f`), `model.patch` + SHA-256 is captured on the host, and grading executes ONLY in a brand-new pristine container using the unmodified `tests/test.sh` (identical to Scale Labs' `PatchReplayAgent`). For two Go tasks (`flipt-3d5a`, `vuls-5af1`) that initially hit zero-test CPU-starvation timeouts under heavy concurrent load, the exact **frozen on-disk `model.patch` (unchanged SHA-256, zero LLM calls)** was re-graded alone in a fresh pristine container and passed 100%.
+
+## Shift Arena v5 Clean-Room Differential Architecture (`v5-cleanroom-difftest`)
+
+- **Wave 1 — 3 Parallel Read-Only Scouts (`scout-code` || `scout-tests` || `scout-edge`)**: Run concurrently via `Promise.all` with read-only tools to map target files/interfaces, discover verified offline test commands + Requirement-to-Assertion Checklist, and flag callers/edge-case regression traps.
+- **Wave 2 — Tri-Candidate Clean-Room Race + Blind Spec-Tester (`candidate-a` || `candidate-b` || `candidate-c` || `spec-tester`)**: Three independent isolated solve containers implement competing minimal-patch, spec-first, and defensive/edge-case solutions concurrently while a blind `spec-tester` authors `/tmp/shift_spec_run.sh` solely from the specification and cross-executes it against all three candidates.
+- **Wave 3 — Differential Adversarial Testing & Independent Verifiers (`diff-tester` → `verifier-a` || `verifier-b` || `verifier-c`)**: When candidates produce non-identical patches, a fresh-context `diff-tester` synthesizes targeted differential tests exposing exact behavioral disagreements between A, B, and C, and executes them inside all three clean-room containers. Independent read-only verifiers then audit every candidate against `git diff` + blind spec + differential outcomes.
+- **Wave 4 — Patch Judge, Monotonic Rollback Guard & Passing-Rival Fallback (`patch-judge` → `refiner` → `reverifier`)**: A fresh-context `patch-judge` selects the strongest verified patch. If conditional post-polish (`refiner`) regresses even a single verified check, the **Monotonic Rollback Guard** automatically reverts to the verified snapshot. If the judge's top pick fails final verification while an alternate clean-room rival already passed blind-spec + verifier checks, **Passing-Rival Fallback** promotes the passing rival automatically.
 
 ### Per-Repository Breakdown (8 of 11 Repos at `100.0%`)
 
@@ -37,28 +54,7 @@ Zero-drift, fully auditable evaluation runner and verified **51 / 51 full-sweep 
 | `qutebrowser/qutebrowser` | 3 / 4 | 75.0% |
 | **Total (`HARD-51`)** | **48 / 51** | **94.12%** |
 
----
-
-## Anti-Cheat & Locked-Protocol Guarantees
-
-1. **Physically offline solve container**: Every solve container runs with `docker run --network none` and never mounts `/tests` or `/solution`.
-2. **Exact official task surface**: Prompts come verbatim from `scaleapi/SWE-bench_Pro-os/v2/tasks/<instance_id>/instruction.md` and run on the exact official `ghcr.io/scaleapi/swe-bench_pro-v2:<instance_id>` images.
-3. **Authoritative pristine re-grade**: After solving, all solve containers are destroyed (`docker rm -f`), `model.patch` + SHA-256 is captured on the host, and grading executes ONLY in a brand-new pristine container using the unmodified `tests/test.sh` (identical to Scale Labs' `PatchReplayAgent`). For two Go tasks (`flipt-3d5a`, `vuls-5af1`) that initially hit zero-test CPU-starvation timeouts under heavy concurrent load, the exact **frozen on-disk `model.patch` (unchanged SHA-256, zero LLM calls)** was re-graded alone in a fresh pristine container and passed 100%.
-4. **Full audit receipts**: Every task writes `model.patch`, `receipt.json`, `transcript.json`, and `verifier/` logs (including raw `reward.txt`, `output.json`, `apply_rc.txt`, token usage, cache hit rate, parallel speedup, and exact cost/allowance ledger).
-
-## Shift Arena v5 Clean-Room Differential Architecture (`v5-cleanroom-difftest`)
-
-- **Wave 1 — 3 Parallel Read-Only Scouts (`scout-code` || `scout-tests` || `scout-edge`)**: Run concurrently via `Promise.all` with read-only tools to map target files/interfaces, discover verified offline test commands + Requirement-to-Assertion Checklist, and flag callers/edge-case regression traps.
-- **Wave 2 — Tri-Candidate Clean-Room Race + Blind Spec-Tester (`candidate-a` || `candidate-b` || `candidate-c` || `spec-tester`)**: Three independent isolated solve containers implement competing minimal-patch, spec-first, and defensive/edge-case solutions concurrently while a blind `spec-tester` authors `/tmp/shift_spec_run.sh` solely from the specification and cross-executes it against all three candidates.
-- **Wave 3 — Differential Adversarial Testing & Independent Verifiers (`diff-tester` → `verifier-a` || `verifier-b` || `verifier-c`)**: When candidates produce non-identical patches, a fresh-context `diff-tester` synthesizes targeted differential tests exposing exact behavioral disagreements between A, B, and C, and executes them inside all three clean-room containers. Independent read-only verifiers then audit every candidate against `git diff` + blind spec + differential outcomes.
-- **Wave 4 — Patch Judge, Monotonic Rollback Guard & Passing-Rival Fallback (`patch-judge` → `refiner` → `reverifier`)**: A fresh-context `patch-judge` selects the strongest verified patch. If conditional post-polish (`refiner`) regresses even a single verified check, the **Monotonic Rollback Guard** automatically reverts to the verified snapshot. If the judge's top pick fails final verification while an alternate clean-room rival already passed blind-spec + verifier checks, **Passing-Rival Fallback** promotes the passing rival automatically.
-- **Infrastructure Reliability**: Sticky session-scoped prompt caching (`x-opencode-session`, `93.76%` measured cache hit rate), Shift Loop Guard, TLS/SSE stream retry, cross-process `flock` `docker pull` serialization (`PULL_LOCK_PATH = /tmp/shift-docker-pull.lock`), and automatic per-task `--prune-image` cleanup.
-
----
-
-## Complete 51-Task SHA-256 Verification Ledger
-
-All 51 `model.patch` SHA-256 digests below were independently verified directly from disk via `node experiments/export-dual-bench.mjs --markdown`.
+## Task ledger
 
 | # | Instance | Repo | Result | SHA-256 (12) | List USD | Go USD | Notes |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -114,22 +110,20 @@ All 51 `model.patch` SHA-256 digests below were independently verified directly 
 | 50 | `instance_qutebrowser__qutebrowser-e70f5b03187bdd40e8bf70f5f3ead840f52d1f42-v02ad04386d5238fe2d1a1be450df257370de4b6a` | qutebrowser/qutebrowser | **PASS** | `7ca478e65b3c` | $0.377 | $0.226 | — |
 | 51 | `instance_tutao__tutanota-f373ac3808deefce8183dad8d16729839cc330c1-v2939aa9f4356f0dc9f523ee5ce19d09e08ab979b` | tutao/tutanota | **PASS** | `cd1de041cd9b` | $0.566 | $0.339 | — |
 
----
 
-## Quick Reproduction & Verification Commands
+## Run a new evaluation
+
+The benchmark requires Linux, Docker, disk space for task images, and a local checkout of [SWE-bench Pro](https://github.com/scaleapi/SWE-bench_Pro-os) with its v2 task files. Point SBP_ROOT at the v2 directory. Start with the gold-patch sanity check, which uses no model calls.
 
 ```bash
-# 1. Zero-API unit tests (including Shift Arena v5 engine + approval guardrails)
-npm test
+export SBP_ROOT=/path/to/SWE-bench_Pro-os/v2
+node experiments/swebench-pro/runner.mjs --sbp-root "$SBP_ROOT" --verify-gold instance_ansible__ansible-40ade1f84b8bb10a63576b0ac320c13f57c87d34-v6382ea168a93d80a64aab1fbd8c4f02dc5ada5bf
+```
 
-# 2. Export & SHA-256 verify all 51 HARD-51 receipts + 96 Polyglot receipts from disk
-node experiments/export-dual-bench.mjs --write-film-data --markdown
+For a paid run configure a [provider](providers.mjs) first. The command below takes the exact 51 IDs from the table, avoiding a dependency on an extra split file. Review [runner options](runner.mjs) and resource requirements before launching. The models and tools can change between runs.
 
-# 3. Zero-API official gold-patch & empty-patch sanity check
-node experiments/swebench-pro/runner.mjs --verify-gold instance_ansible__ansible-40ade1f84b8bb10a63576b0ac320c13f57c87d34-v6382ea168a93d80a64aab1fbd8c4f02dc5ada5bf
-
-# 4. Run full HARD-51 sweep with Shift Arena v5 (resumable, disk-safe image pruning)
-node experiments/swebench-pro/runner.mjs --provider opencode-go --mode shift-arena --tasks hard51 \
-  --concurrency 4 --max-verify-rounds 3 --scout-effort max --core-effort max \
-  --prune-image --resume experiments/runs/swebench-pro/hard51-shift-arena-v5-opencode-go
+```bash
+IDS=$(node experiments/swebench-pro/ledger.mjs --ids)
+node experiments/swebench-pro/runner.mjs --sbp-root "$SBP_ROOT" --provider opencode-go --mode shift-arena \
+  --tasks "$IDS" --concurrency 1 --max-verify-rounds 3 --scout-effort max --core-effort max
 ```

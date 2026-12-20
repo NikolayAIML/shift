@@ -7,45 +7,39 @@
 </p>
 
 <p align="center">
-  <strong>High-ROI parallel orchestration engine for coding agents — MCP, portable Skill, and local workspace.</strong><br />
-  Get flagship-grade results from affordable models via isolated Git worktrees, scoped handoffs & blind cross-verification — plug into Claude Code, Codex, Cursor, OpenCode, or Antigravity in one command, or launch the full local Web/Desktop UI.
+  <strong>Shift · One bug, competing patches, independent tests.</strong><br />
+  An open-source coding agent harness for Claude Code, Codex, your terminal or a local workspace.
 </p>
 
 <p align="center">
   <a href="https://github.com/chen9965/shift/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/release-v0.3.0-365ABA?style=flat-square" alt="Release v0.3.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1F2937?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-4B5563?style=flat-square" alt="macOS | Linux | Windows" />
-  <a href="#benchmarks"><img src="https://img.shields.io/badge/HARD--51-94.12%25%20%C2%B7%20%240.38%2Ftask-16A34A?style=flat-square" alt="SWE-bench Pro HARD-51 94.12%" /></a>
+  <a href="#benchmarks"><img src="https://img.shields.io/badge/HARD--51-48%2F51%20reported-16A34A?style=flat-square" alt="SWE-bench Pro HARD-51 94.12%" /></a>
 </p>
 
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="#quickstart">Quickstart</a> · <a href="#mcp-and-skills">MCP &amp; Skill</a> · <a href="#architecture">Architecture</a> · <a href="#skill-market">Skill Market</a> · <a href="#benchmarks">Benchmarks</a>
 </p>
 
-<br />
+**A cache setting of zero turns into 60 seconds after restart.** Two patches pass the usual cases. One uses `ttl || 60`, the other `ttl ?? 60`. A test written from the contract alone separates them: an explicit zero must stay zero.
 
-<p align="center">
-  <img src="assets/images/ui-diff.png" alt="Shift parallel agent execution and isolated Git worktree diff review" width="100%" />
-</p>
+[Fast Arena](src/server/team-plan.ts) gives one model three parallel jobs after scouting. Two workers approach the fix independently. A third designs checks from the requirements without seeing either patch. A judge compares diffs and test evidence. The cache example is illustrative. See the [task ledger](experiments/swebench-pro/README.md#task-ledger) for recorded cases.
 
-```text
-Give Shift a goal (via Claude Code / Codex MCP, portable Skill, CLI, or local Web/Desktop UI)
-  ├─ Adaptive Parallel Engine: Fast 5-seat (2 worktrees) or Full 12-seat Arena v5 (3 worktrees + diff matrix)
-  ├─ Scoped Handoffs: Compact briefs + file receipts instead of replaying bloated logs (cheaper & sharper)
-  ├─ Isolated Git Worktrees: Parallel branches edit & run tests without touching main; blind spec verification
-  └─ Unified Delivery: Verified +/- diff, real token/USD receipt & 1-click adoption (plus optional Pixel Office UI)
-```
+**Project result** · DeepSeek V4.1 Flash resolved **48/51** tasks on the SWE-bench Pro V2 HARD-51 subset. Average per attempt: **$0.38 in OpenCode Go allowance** or **$0.64 at API list prices**. [Inspect the misses and recount the costs](#benchmarks).
 
-Shift is built around one core promise: **make everyday AI engineering cheaper, faster, and genuinely more reliable**. Powered by its **parallel orchestration architecture** (dependency DAG + scoped handoffs + isolated Git worktrees + blind cross-verification), affordable models like DeepSeek or local Ollama deliver flagship-grade patches at a fraction of the cost. Plug it straight into the agent you already use via **Portable Skill** or **stdio MCP**, or open the full **local Web / Desktop workspace** (with bilingual EN/ZH UI, Pixel Office view, and built-in **Skill Market**) on **macOS, Linux, or Windows**.
+[Download for Windows](https://github.com/chen9965/shift/releases/tag/v0.3.0) · [Try CLI / MCP](#quickstart) · [Read the scheduler](src/server/teams.ts)
+
+![Reviewing a parallel run in Shift](assets/images/ui-diff.png)
 
 ---
 
 ## Quickstart
 
-<a id="mcp-and-skills"></a>
-### 1. Plug into Your Existing Agent (Zero Switching Cost · Skill + MCP)
+Start with Node.js 24+, Git and a configured model. For worktree isolation, run from a clean Git repository root on a branch with at least one commit. Model calls use your provider's quota. Pick one command below.
 
-Use Shift directly inside **Claude Code, Codex, Cursor, OpenCode, or Antigravity** without leaving your daily workflow:
+<a id="mcp-and-skills"></a>
+### 1. Skill, MCP or CLI
 
 ```bash
 # Install the portable Shift Arena skill (works across 30+ coding agents)
@@ -61,7 +55,7 @@ npx -y https://github.com/chen9965/shift/releases/download/v0.3.0/shift-run-cli-
 npx -y https://github.com/chen9965/shift/releases/download/v0.3.0/shift-run-cli-0.3.0.tgz arena "Fix retry backoff edge case" --tier fast
 ```
 
-Exposes 4 zero-overhead MCP tools (`shift_arena_solve`, `shift_parallel_run`, `shift_run_status`, `shift_connections`). Set `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, or use your already signed-in native CLIs / local Ollama.
+Exposes four MCP tools (`shift_arena_solve`, `shift_parallel_run`, `shift_run_status`, `shift_connections`). Set `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, or use your already signed-in native CLIs / local Ollama.
 
 ### 2. macOS / Linux / Windows · One-Line Local Web Workspace (No Electron download)
 
@@ -110,15 +104,15 @@ The desktop shell adds OS-encrypted credential storage (DPAPI / Keychain) and sy
 ## Why Shift
 
 <a id="architecture"></a>
-### Unique Parallel Architecture
+### Choosing a parallel strategy
 
-Most coding tools run a single serial chat loop or leave you juggling messy terminal tabs. Shift is built on a dedicated parallel orchestration architecture designed to get flagship-grade results even from low-cost models:
+| Situation | How Shift handles it |
+| --- | --- |
+| Two plausible fixes for one bug | `--tier fast` pairs a minimal patch with an edge-case approach. A separate worker designs checks before the judge sees the candidates together. |
+| Different patches pass the existing tests | `--tier full` adds a third implementation and a differential test author to look for inputs where the candidates disagree. |
+| Several tasks with dependencies | MCP's `shift_parallel_run` schedules ready tasks together. Downstream workers get scoped findings and file references. |
 
-- **Dependency-aware DAG scheduling**: Automatically decomposes a goal into a validated task graph, launches independent branches concurrently, and prioritizes the longest critical paths when slots are contested.
-- **Scoped context handoffs (less bloat, lower cost)**: Each worker receives only its own task brief, relevant upstream conclusions, and file receipts — never replaying an entire bloated chat transcript.
-- **Isolated Git worktrees & one-click unified diff**: Every branch edits and runs tests inside its own isolated Git worktree so `main` stays untouched; finished work surfaces in one clean `+/-` diff view to review and adopt.
-- **Multi-candidate verification & rollback**: Built-in parallel scout, blind spec testing, differential verification, and monotonic rollback let affordable models like DeepSeek rival closed frontier quality at a fraction of the cost.
-- **Inline interactive previews & session import**: Render self-contained HTML/SVG diagnostic reports right inside chat, and import existing Claude Code / Codex transcripts to inspect activity and diffs.
+When the [isolation checks](src/server/git.ts) pass, concurrent writers can work in separate Git worktrees. Review the diff and test output before adopting a change. Multiple model calls add overhead. Save them for ambiguous fixes where missing an edge case is expensive.
 
 <table>
   <tr>
@@ -156,10 +150,10 @@ Instead of pasting fragile prompt templates into every chat, Shift introduces an
 
 | Source | Built-in Behavior |
 | :--- | :--- |
-| **Local Subscriptions** | Direct reuse of signed-in **Claude Code, Codex, OpenCode, and Google Antigravity** accounts (including Opus 5.5, Fable 5.2, GPT-6.2) with zero double-billing. |
+| **Local subscriptions** | Reuse signed-in Claude Code, Codex, OpenCode and Antigravity clients. Models and quotas depend on the provider. |
 | **Models.dev 280+ & 4 Protocols** | Native `openai-compatible`, `openai-responses`, `anthropic-messages`, and `google-generative`; desktop stores keys in OS encrypted storage (DPAPI / Keychain), web mode reads env vars — never plaintext config. |
 | **Local Runtimes** | Zero-key connection to **Ollama**, **LM Studio**, and **Magpie**. |
-| **0ms Account Failover** | Ordered multi-account pools fail over in `0ms` on pre-first-byte `429 / 502 / 503 / 504 / 529` errors with full audit trace. |
+| **Account failover** | Ordered multi-account pools fail over on pre-first-byte `429 / 502 / 503 / 504 / 529` errors with full audit trace. |
 
 ### Workspace Controls & Prefix-Rule Approval
 
@@ -198,69 +192,21 @@ Execution controls and permissions inherit automatically across single chats, go
 ---
 
 <a id="benchmarks"></a>
-## Benchmarks · Cheap Models, Flagship Results
+## HARD-51 run report
 
-Using **only `DeepSeek V4.1 Flash`** on all 51 tasks of **SWE-bench Pro V2 (HARD-51)** (offline containers, official grading):
+The project recorded one Shift Arena v5 run across 11 repositories. The evaluation harness uses separate containers, while the CLI uses a local workspace.
 
-- **`94.12%` (`48/51`)** vs `88.2%` (`45/51`) single-agent — **`+5.92%`** from parallel orchestration alone.
-- **Under `$0.40` per task** (`$19.52` total across all 51 tasks, over 20× cheaper than closed frontier APIs) and **`2.18×`** faster wall-clock time.
-- Every patch SHA-256 hash, cost receipt, and reproduction script is published in [experiments/swebench-pro/README.md](experiments/swebench-pro/README.md).
+| Published measure | Result |
+| --- | --- |
+| DeepSeek V4.1 Flash | 48/51 resolved (94.12%). Misses: #7, #18, #48. |
+| OpenCode Go allowance equivalent | $19.52 total · $0.38 per attempt |
+| API list-price estimate | $32.53 total · $0.64 per attempt |
 
-<p align="center">
-  <img src="assets/images/benchmark-leaderboard.png" alt="SWE-bench Pro V2 HARD-51 public leaderboard comparison" width="100%" />
-</p>
+Both prices describe the same run, including misses and excluding compute. The ledger records a switch to candidate C on Flipt #15 and Open Library #33, and a rollback on Navidrome #39. A matched solo run would be needed to measure the net gain from parallelism.
 
-| # | Model / System | Harness | HARD-51 | vs Solo V4.1 Flash |
-| :---: | :--- | :--- | :---: | :---: |
-| 1 | Claude Opus 5 | Claude Code · `xhigh` | `98.0%` | `+9.8%` |
-| **2** | **Shift Arena v5 · DeepSeek V4.1 Flash** | **12-Agent Clean-Room Arena** | **`94.12%` (48/51)** | **`+5.92%`** |
-| 3 | Claude Fable 5.1 | Claude Code · `high` | `92.2%` | `+4.0%` |
-| 4 | Gemini 4 Argon | mini-swe-agent · `high` | `92.16%` | `+3.96%` |
-| 5 | GPT-6 Astra | Codex · `high` | `90.2%` | `+2.0%` |
-| 6 | Claude Sonnet 5 | Claude Code · `xhigh` | `88.2%` | `0.0%` |
-| 7 | DeepSeek-V4.1-Flash-1017 | Single-Agent Baseline | `88.2%` (45/51) | Baseline |
-| 8 | GPT-5.6 Terra | Codex · `high` | `86.3%` | `-1.9%` |
+Run `node experiments/swebench-pro/ledger.mjs` from a checkout to recount the published rows offline. The raw patches and verifier logs are absent, so independent grading requires a fresh evaluation.
 
-<sub>Note (verified Dec 2026): Reference scores come from the 18 models published on Scale Labs' public SWE-bench Pro V2 HARD-51 board plus the public single-agent baseline. Newer late-2026 releases (Claude Opus 5.5, Fable 5.2, GPT-6.2 Astra, Gemini 4 Neon) are not yet listed on that split — and Shift supports plugging them in natively too.</sub>
-
-<details>
-<summary>Shift Arena v5 · 4-wave clean-room pipeline</summary>
-
-| Wave | Roles & Mechanism |
-| :--- | :--- |
-| **Wave 1 · Parallel Scouts** | `scout-code`, `scout-tests`, and `scout-edge` concurrently map call graphs, offline tests, and regression traps. |
-| **Wave 2 · Tri-Candidate Race + Blind Spec** | 3 isolated candidates (`minimal-patch`, `spec-first`, `edge-safety`) solve in separate worktrees while a blind `spec-tester` writes spec assertions without seeing implementations. |
-| **Wave 3 · Differential Test + Fresh Audit** | `diff-tester` probes behavioral disagreements across candidates; 3 fresh-context `verifier` agents independently audit diffs and test runs. |
-| **Wave 4 · Judge + Guardrails** | `patch-judge` picks the winner; **Monotonic Rollback Guard** reverts any polish regression; **Passing-Rival Fallback** promotes a clean-room passing rival if the top pick fails final checks. |
-
-</details>
-
-<details>
-<summary>Cost ledger, 11-repo breakdown, 3 guardrail saves & 3 disclosed misses</summary>
-
-<p align="center">
-  <img src="assets/images/cost-ledger.png" alt="Shift Arena v5 cost, speedup, and prompt cache ledger" width="100%" />
-</p>
-
-- **`100.0%` sweeps (8 repos)**: `internetarchive/openlibrary` (`8/8`), `gravitational/teleport` (`6/6`), `protonmail/webclients` (`5/5`), `element-hq/element` (`4/4`), `future-architect/vuls` (`4/4`), `navidrome/navidrome` (`3/3`), `NodeBB/NodeBB` (`1/1`), `tutao/tutanota` (`1/1`).
-- **Remaining 3 repos (all 3 misses disclosed)**: `ansible/ansible` (`7/8`, missed `ansible-de58`), `flipt-io/flipt` (`6/7`, missed `flipt-cd18`), `qutebrowser/qutebrowser` (`3/4`, missed `qutebrowser-c09e`).
-- **3 verified guardrail saves (`+5.88%`)**: `navidrome-874b` (Monotonic Rollback Guard), `flipt-524f` & `openlibrary-6302` (Passing-Rival Fallback).
-
-Full SHA-256 ledger and scripts: [`experiments/swebench-pro/README.md`](experiments/swebench-pro/README.md).
-
-</details>
-
-<details>
-<summary>▶ Watch 52s demo preview (GIF / 1080p MP4)</summary>
-
-<p align="center">
-  <img src="assets/out/demo.gif" alt="Shift v0.2.0 demo highlight" width="100%" />
-</p>
-
-- Full 1080p launch video: [`assets/out/shift-launch-v0.2.0.mp4`](assets/out/shift-launch-v0.2.0.mp4)
-- Cost vs performance overview chart: [`assets/images/deepseek-vs-flagships-en.png`](assets/images/deepseek-vs-flagships-en.png)
-
-</details>
+[Task ledger and rerun instructions](experiments/swebench-pro/README.md) · [Agent code](experiments/swebench-pro/agents.mjs) · [v0.3.0 demo](assets/out/shift-v0.3.0-launch.mp4)
 
 ---
 
@@ -274,7 +220,7 @@ Full SHA-256 ledger and scripts: [`experiments/swebench-pro/README.md`](experime
 | [`src/shared`](src/shared) | Shared DAG, handoff, verdict scorecard, and approval types |
 | [`desktop/src`](desktop/src) | Bilingual (`EN / 中文`) Vue 3 workspace UI (Pixel Office, shareable Verdict PNG card, DAG board, unified Diff, Skill Market & rules manager) |
 | [`desktop/electron`](desktop/electron) | Electron desktop shell, OS encrypted credential vault, and Windows installer integration |
-| [`experiments/swebench-pro`](experiments/swebench-pro/README.md) | HARD-51 offline evaluation harness, 51-task SHA-256 ledger, and audit report |
+| [`experiments/swebench-pro`](experiments/swebench-pro/README.md) | HARD-51 offline evaluation harness, 51-task ledger and cost report |
 
 - **Local data paths**: Sessions, events, and receipts remain on disk (`SHIFT_DATA_DIR`, `SHIFT_DESKTOP_USER_DATA`, `SHIFT_DESKTOP_CACHE_DIR`). See [SECURITY.md](SECURITY.md).
 - **Contributing**: See [CONTRIBUTING.md](CONTRIBUTING.md) and [Issues](https://github.com/chen9965/shift/issues).

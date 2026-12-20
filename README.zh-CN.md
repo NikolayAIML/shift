@@ -7,45 +7,39 @@
 </p>
 
 <p align="center">
-  <strong>高性价比多 Agent 并行编排引擎 — 便携 Skill、本地 MCP 与跨平台工作台</strong><br />
-  用隔离 Git Worktree、作用域交接与盲测交叉验证，让平价模型稳出旗舰级效果 — 一行命令接入 Claude Code / Codex / Cursor / OpenCode / Antigravity，或直接打开本地 Web / 桌面工作台。
+  <strong>Shift · 让同一个模型并行修 Bug，再用反例挑出更可靠的补丁</strong><br />
+  开源编程 Agent Harness，可从 Claude Code、Codex、终端或本地工作台使用。
 </p>
 
 <p align="center">
   <a href="https://github.com/chen9965/shift/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/release-v0.3.0-365ABA?style=flat-square" alt="Release v0.3.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1F2937?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-4B5563?style=flat-square" alt="macOS | Linux | Windows" />
-  <a href="#benchmarks"><img src="https://img.shields.io/badge/HARD--51-94.12%25%20%C2%B7%20%240.38%2Ftask-16A34A?style=flat-square" alt="SWE-bench Pro HARD-51 94.12%" /></a>
+  <a href="#benchmarks"><img src="https://img.shields.io/badge/HARD--51-48%2F51%20reported-16A34A?style=flat-square" alt="SWE-bench Pro HARD-51 94.12%" /></a>
 </p>
 
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="#快速开始">快速开始</a> · <a href="#mcp-and-skills">MCP 与 Skill</a> · <a href="#architecture">独特架构</a> · <a href="#skill-market">Skill 市场</a> · <a href="#benchmarks">实测基准</a>
 </p>
 
-<br />
+**缓存有效期设为 0，重启后却变成了 60 秒。** 两个补丁都能处理未设置和正常值。一个写成 `ttl || 60`，另一个写成 `ttl ?? 60`。只要有人在看补丁前先写下“传入 0 应该得到 0”，差别就出来了。
 
-<p align="center">
-  <img src="assets/images/ui-diff.png" alt="Shift 并行任务与隔离 Git Worktree 统一 Diff 审阅" width="100%" />
-</p>
+[Fast 模式](src/server/team-plan.ts)让同一模型分头做三件事。两路分别尝试最小改动和边界保护，第三路只根据需求设计测试。最后，裁判对照测试证据和代码差异给出修复。上面是示例，实际案例见[逐题记录](experiments/swebench-pro/README.md#task-ledger)。
 
-```text
-给 Shift 一个目标（通过 Claude Code / Codex MCP、便携 Skill、CLI 或本地 Web/桌面工作台）
-  ├─ 自适应并行引擎：日常 bug 走 5 席极速对抗（2 路隔离工作树），硬骨头走 12 席 Arena v5（3 路工作树 + 差分对测）
-  ├─ 作用域精简交接：只交接结构化结论与文件回执，不重放冗长历史（更省 Token、更专注）
-  ├─ 隔离安全交付：并行分支在独立 Git Worktree 修改跑测，不污染主分支，盲测验收 + 高危操作硬拦截
-  └─ 统一回执采纳：输出干净 +/- Diff、真实花费回执一键采纳（可选实时像素办公室与双语工作台）
-```
+**项目实测** · DeepSeek V4.1 Flash 在 SWE-bench Pro V2 的 HARD-51 子集通过 **48/51**。每题平均消耗约 **$0.38 的 OpenCode Go 额度**，按 API 标价约 **$0.64**。[查看失败题、成本和复算方法](#benchmarks)
 
-Shift 围绕一个核心目标打造：**让日常 AI 编程真正更便宜、更好用、性价比更高**。依托经过实测验证的**并行编排架构**（依赖 DAG 调度 + 作用域交接 + 隔离 Git Worktree + 盲测交叉校验），用 DeepSeek 或本地 Ollama 等平价模型也能跑出旗舰级稳定性。你**无需换掉正在用的主力工具**——一行命令即可作为 **便携 Skill** 或 **本地 stdio MCP** 插进 Claude Code / Codex / Cursor / OpenCode / Antigravity，也可以随时打开完整的 **macOS / Linux / Windows 本地 Web 与桌面工作台**（含中英切换、像素办公室与内置 **Skill 市场**）。
+[下载 Windows 版](https://github.com/chen9965/shift/releases/tag/v0.3.0) · [试用 CLI / MCP](#快速开始) · [查看并行调度源码](src/server/teams.ts)
+
+![Shift 并行任务的代码差异审阅](assets/images/ui-diff.png)
 
 ---
 
 ## 快速开始
 
-<a id="mcp-and-skills"></a>
-### 1. 一行接入你正在用的 Agent（零迁移成本 · Skill + MCP）
+先准备 Node.js 24+、Git 和一个已配置的模型。要让候选补丁使用隔离工作树，请从已有提交、位于普通分支且没有待提交改动的 Git 仓库根目录启动。实际调用会消耗所选提供商的额度。下面的命令按需任选一条。
 
-不用离开 Claude Code、Codex、Cursor、OpenCode 或 Antigravity，直接把 Shift 的高性价比并行引擎装进去：
+<a id="mcp-and-skills"></a>
+### 1. 通过 Skill、MCP 或 CLI 使用
 
 ```bash
 # 安装标准便携 Skill（自动兼容 30+ 主流编程 Agent）
@@ -110,15 +104,15 @@ npm run desktop
 ## 核心优势
 
 <a id="architecture"></a>
-### 独特的并行编排架构
+### 并行怎么选
 
-不同于单线程聊天框，也不只是多开几个终端窗口——Shift 从底层设计了一套为真实仓库与平价模型而生的并行协作架构：
+| 场景 | 做法 |
+| --- | --- |
+| 同一个 Bug，有两种合理修法 | `--tier fast` 让两路分别实现，独立测试角色先写验收条件，裁判再检查两个补丁。 |
+| 多个补丁都过了现有测试 | `--tier full` 增加第三路实现和差分测试，专门寻找让候选行为不一致的输入。 |
+| 多个子任务互相依赖 | 用 MCP 的 `shift_parallel_run` 编排依赖图。就绪的任务可以同时开始，下游按职责接收上游结论和文件记录。 |
 
-- **依赖感知 DAG 调度**：自动把大目标拆解并校验为任务依赖图，无前置依赖的分支立即并发开工；席位紧张时优先调度关键路径最长的分支。
-- **作用域上下文交接（更稳更省钱）**：每个子代理只接收自己的任务说明、相关上游结论与文件回执，不把整段冗长历史重复塞给模型，既降 Token 消耗又防上下文干扰。
-- **隔离 Git Worktree 与统一 Diff 交付**：并行分支各自在独立 Worktree 内改代码、跑测试，绝不污染主分支；完成后顶部汇总变更数，支持一屏审阅带 `+/-` 符号的统一 Diff 后一键采纳。
-- **多候选验证与单调回滚引擎**：内置并行侦察、盲测规约、差分校验与单调回滚机制，让 DeepSeek 这类平价模型也能稳稳交出顶级旗舰水准的修复方案。
-- **内联交互式报告与会话导入**：单文件 HTML / SVG 诊断报告在对话内直接渲染交互，并支持导入已有 Claude Code / Codex 终端会话审阅活动与 Diff。
+[隔离条件](src/server/git.ts)满足时，并发写入可以放到不同的 Git 工作树。合入前请核对代码差异和测试结果。简单的单行修改通常不需要多轮模型调用，优先把并行留给容易遗漏边界条件的任务。
 
 <table>
   <tr>
@@ -156,10 +150,10 @@ npm run desktop
 
 | 连接方式 | 开箱能力 |
 | :--- | :--- |
-| **本机原生订阅** | 直接复用已登录的 **Claude Code、Codex、OpenCode、Google Antigravity**（兼容 Opus 5.5 / Fable 5.2 / GPT-6.2），免二次 API 付费。 |
+| **本机原生订阅** | 复用已登录的 Claude Code、Codex、OpenCode 和 Antigravity。可用模型与额度取决于提供商。 |
 | **Models.dev 280+ 与四协议网关** | 原生支持 `openai-compatible`、`openai-responses`、`anthropic-messages`、`google-generative`；桌面端凭据存入系统加密库（DPAPI / Keychain），Web 模式读取环境变量，绝不明文落盘。 |
 | **本地推理网关** | 零密钥直连 **Ollama**、**LM Studio** 与 **Magpie**。 |
-| **多账户 `0ms` 故障转移** | 同一模型可编排有序账户池，首字节前遇 `429 / 502 / 503 / 504 / 529` 瞬切至下一健康节点，全程记入会话轨迹。 |
+| **多账户故障转移** | 同一模型可编排有序账户池，首字节前遇 `429 / 502 / 503 / 504 / 529` 可切换至下一健康节点，全程记入会话轨迹。 |
 
 ### 键盘交互与规则级审批
 
@@ -198,69 +192,21 @@ npm run desktop
 ---
 
 <a id="benchmarks"></a>
-## 实测基准 · 平价模型，旗舰级交付
+## HARD-51 评测记录
 
-只用平价模型 **`DeepSeek V4.1 Flash`**，在离线官方容器下跑完 **SWE-bench Pro V2（HARD-51）** 全部 51 道高难度真仓题：
+项目记录了 Shift Arena v5 在 11 个仓库上的一次运行。评测脚本使用独立容器，与日常 CLI 工作树环境有区别。
 
-- **通过率 `94.12%`（`48/51`）**：同一颗模型单跑为 `88.2%`（`45/51`），靠多 Agent 并行编排与自动校验净提升 **`+5.92%`**。
-- **单题不到 3 块钱**：51 题总账仅 **`$19.52`**（均摊约 `$0.38`/题，不到闭源旗舰的二十分之一），并行提速 **`2.18×`**。
-- 全部 51 题补丁哈希、账单与复现脚本已公开在 [完整评测报告](experiments/swebench-pro/README.md)。
+| 公开记录 | 结果 |
+| --- | --- |
+| DeepSeek V4.1 Flash | 48/51 通过（94.12%），失败题为 #7、#18、#48 |
+| OpenCode Go 额度折算 | 共 $19.52，含失败题平均每题 $0.38 |
+| API 标价估算 | 共 $32.53，含失败题平均每题 $0.64 |
 
-<p align="center">
-  <img src="assets/images/benchmark-leaderboard.png" alt="SWE-bench Pro V2 HARD-51 公开榜对比" width="100%" />
-</p>
+两种价格对应同一次运行，不相加，均未计入运行容器的费用。Flipt 第 15 题和 Open Library 第 33 题记录了改用候选 C，Navidrome 第 39 题记录了回滚。公开资料没有同条件的单模型逐题对照，无法据此断言并行净增了几题。
 
-| # | 模型 / 系统 | Harness | HARD-51 | 对比单体 V4.1 Flash |
-| :---: | :--- | :--- | :---: | :---: |
-| 1 | Claude Opus 5 | Claude Code · `xhigh` | `98.0%` | `+9.8%` |
-| **2** | **Shift Arena v5 · DeepSeek V4.1 Flash** | **12-Agent 洁净室对抗** | **`94.12%` (48/51)** | **`+5.92%`** |
-| 3 | Claude Fable 5.1 | Claude Code · `high` | `92.2%` | `+4.0%` |
-| 4 | Gemini 4 Argon | mini-swe-agent · `high` | `92.16%` | `+3.96%` |
-| 5 | GPT-6 Astra | Codex · `high` | `90.2%` | `+2.0%` |
-| 6 | Claude Sonnet 5 | Claude Code · `xhigh` | `88.2%` | `0.0%` |
-| 7 | DeepSeek-V4.1-Flash-1017 | Single Agent 基线 | `88.2%` (45/51) | 基线 |
-| 8 | GPT-5.6 Terra | Codex · `high` | `86.3%` | `-1.9%` |
+在源码根目录执行 `node experiments/swebench-pro/ledger.mjs` 即可离线复算表格。原始补丁和评测日志未随仓库发布。复算只检查表格，独立复评需要重新运行评测。
 
-<sub>说明（2026-12 核验）：外部参照分数来自 Scale Labs SWE-bench Pro V2 HARD-51 公开榜已收录的 18 款模型及公开单体基线。2026 年末新发布的 Claude Opus 5.5、Claude Fable 5.2、GPT-6.2 Astra、Gemini 4 Neon 暂未收录于该公开子榜——而 Shift 同样支持直接接入这些最新模型。</sub>
-
-<details>
-<summary>Shift Arena v5 · 四波次洁净室对抗流程</summary>
-
-| 波次 | 角色与机制 |
-| :--- | :--- |
-| **Wave 1 · 并行只读侦察** | `scout-code` / `scout-tests` / `scout-edge` 并发扫描调用链、离线测试入口与回归雷区。 |
-| **Wave 2 · 三分支竞速 + 盲测规约** | 3 名候选者在隔离 Worktree 并行求解（`minimal-patch` / `spec-first` / `edge-safety`）；`spec-tester` 在不看实现代码的前提下独立编写规格断言交叉测试。 |
-| **Wave 3 · 差分对抗 + 独立审计** | `diff-tester` 针对候选分歧点构造对抗用例；3 位全新上下文的只读 `verifier` 独立复核 Diff 与测试结果。 |
-| **Wave 4 · 仲裁 + 单调回滚 + 备选兜底** | `patch-judge` 选出最优解；**单调回滚护栏**自动撤销破坏旧测的精修；**备选兜底**在首选失手时自动提拔洁净室已通过的对手补丁。 |
-
-</details>
-
-<details>
-<summary>成本账单、11 个真实仓库明细、3 次护栏救场与 3 道诚实失败题</summary>
-
-<p align="center">
-  <img src="assets/images/cost-ledger.png" alt="Shift Arena v5 成本、并行加速与缓存账单" width="100%" />
-</p>
-
-- **`100.0%` 全通过（8 仓库）**：`internetarchive/openlibrary` (`8/8`)、`gravitational/teleport` (`6/6`)、`protonmail/webclients` (`5/5`)、`element-hq/element` (`4/4`)、`future-architect/vuls` (`4/4`)、`navidrome/navidrome` (`3/3`)、`NodeBB/NodeBB` (`1/1`)、`tutao/tutanota` (`1/1`)。
-- **其余 3 仓库（全部 3 道失败题公开披露）**：`ansible/ansible` (`7/8`，失败 `ansible-de58`)、`flipt-io/flipt` (`6/7`，失败 `flipt-cd18`)、`qutebrowser/qutebrowser` (`3/4`，失败 `qutebrowser-c09e`)。
-- **护栏实测救回 3 题（`+5.88%`）**：`navidrome-874b`（单调回滚护栏）、`flipt-524f` 与 `openlibrary-6302`（备选兜底晋级）。
-
-完整日志与 SHA-256 清单见 [`experiments/swebench-pro/README.md`](experiments/swebench-pro/README.md)。
-
-</details>
-
-<details>
-<summary>▶ 52 秒演示片预览（GIF / 1080p MP4）</summary>
-
-<p align="center">
-  <img src="assets/out/demo.gif" alt="Shift v0.2.0 演示预览" width="100%" />
-</p>
-
-- 完整 1080p 含配乐母片：[`assets/out/shift-launch-v0.2.0.mp4`](assets/out/shift-launch-v0.2.0.mp4)
-- 成本与性能对比总览图：[`assets/images/deepseek-vs-flagships.png`](assets/images/deepseek-vs-flagships.png)
-
-</details>
+[逐题记录和重跑方法](experiments/swebench-pro/README.md) · [评测代码](experiments/swebench-pro/agents.mjs) · [v0.3.0 演示](assets/out/shift-v0.3.0-launch.mp4)
 
 ---
 
@@ -274,7 +220,7 @@ npm run desktop
 | [`src/shared`](src/shared) | 并行任务拓扑、交接、裁决卡与审批共享类型定义 |
 | [`desktop/src`](desktop/src) | 中英双语（`EN / 中文`）Vue 3 工作台前端（像素办公室、可导出 PNG 裁决卡、并行看板、统一 Diff、Skill 市场与规则管理） |
 | [`desktop/electron`](desktop/electron) | Electron 桌面壳层、系统加密凭据库集成与 Windows 安装接入 |
-| [`experiments/swebench-pro`](experiments/swebench-pro/README.md) | HARD-51 离线评测脚本、51 题补丁 SHA-256 账本与验收报告 |
+| [`experiments/swebench-pro`](experiments/swebench-pro/README.md) | HARD-51 离线评测脚本、51 题记录与成本报告 |
 
 - **本机数据隔离**：所有会话、事件与交付默认留在本地，可通过 `SHIFT_DATA_DIR`、`SHIFT_DESKTOP_USER_DATA`、`SHIFT_DESKTOP_CACHE_DIR` 指定数据盘目录，详见 [SECURITY.md](SECURITY.md)。
 - **参与贡献**：欢迎查阅 [CONTRIBUTING.md](CONTRIBUTING.md) 或通过 [Issues](https://github.com/chen9965/shift/issues) 反馈问题与复现结果。
