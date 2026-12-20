@@ -26,7 +26,7 @@
 
 [Fast 模式](src/server/team-plan.ts)让同一模型分头做三件事。两路分别尝试最小改动和边界保护，第三路只根据需求设计测试。最后，裁判对照测试证据和代码差异给出修复。上面是示例，实际案例见[逐题记录](experiments/swebench-pro/README.md#task-ledger)。
 
-**项目实测** · DeepSeek V4.1 Flash 在 SWE-bench Pro V2 的 HARD-51 子集通过 **48/51**。每题平均消耗约 **$0.38 的 OpenCode Go 额度**，按 API 标价约 **$0.64**。[查看失败题、成本和复算方法](#benchmarks)
+**项目实测** · DeepSeek V4.1 Flash **1017** 在 SWE-bench Pro V2 的 HARD-51 子集通过 **48/51**。每题平均消耗约 **$0.38 的 OpenCode Go 额度**，按 API 标价约 **$0.64**。[查看失败题、成本和复算方法](#benchmarks)
 
 [下载 Windows 版](https://github.com/chen9965/shift/releases/tag/v0.3.0) · [试用 CLI / MCP](#快速开始) · [查看并行调度源码](src/server/teams.ts)
 
@@ -198,15 +198,17 @@ npm run desktop
 
 | 公开记录 | 结果 |
 | --- | --- |
-| DeepSeek V4.1 Flash | 48/51 通过（94.12%），失败题为 #7、#18、#48 |
+| DeepSeek V4.1 Flash **1017** | 48/51 通过（94.12%），失败题为 #7、#18、#48 |
 | OpenCode Go 额度折算 | 共 $19.52，含失败题平均每题 $0.38 |
 | API 标价估算 | 共 $32.53，含失败题平均每题 $0.64 |
+
+**版本说明** · 这次使用的是 1017。仓库保存的[单 Agent 参考值](experiments/swebench-pro/runner.mjs#L47)为 **45/51（88.24%）**，与 Shift 的 48/51 相差 3 题（5.88 个百分点）。[DeepSeek 于 12 月 14 日发布了 1214](https://api-docs.deepseek.com/updates/)，这里没有 1214 的评测结果。
 
 两种价格对应同一次运行，不相加，均未计入运行容器的费用。Flipt 第 15 题和 Open Library 第 33 题记录了改用候选 C，Navidrome 第 39 题记录了回滚。公开资料没有同条件的单模型逐题对照，无法据此断言并行净增了几题。
 
 在源码根目录执行 `node experiments/swebench-pro/ledger.mjs` 即可离线复算表格。原始补丁和评测日志未随仓库发布。复算只检查表格，独立复评需要重新运行评测。
 
-[逐题记录和重跑方法](experiments/swebench-pro/README.md) · [评测代码](experiments/swebench-pro/agents.mjs) · [v0.3.0 演示](assets/out/shift-v0.3.0-launch.mp4)
+[提交一个补丁分歧案例](https://github.com/chen9965/shift/issues/new?template=arena-case.md) · [逐题记录和重跑方法](experiments/swebench-pro/README.md) · [评测代码](experiments/swebench-pro/agents.mjs) · [v0.3.0 演示](assets/out/shift-v0.3.0-launch.mp4)
 
 ---
 

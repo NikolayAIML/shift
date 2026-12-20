@@ -1,6 +1,6 @@
 # Shift Arena v5 on SWE-bench Pro V2 HARD-51
 
-This is a project-reported run of the [evaluation runner](runner.mjs) with DeepSeek V4.1 Flash on a 51-task subset. It covers 11 repositories. The [desktop and CLI plans](../../src/server/team-plan.ts) share the strategy but use a different execution environment.
+This is a project-reported run of the [evaluation runner](runner.mjs) with DeepSeek V4.1 Flash **1017** on a 51-task subset. It covers 11 repositories. The [desktop and CLI plans](../../src/server/team-plan.ts) share the strategy but use a different execution environment.
 
 | Measure | Result |
 | --- | --- |
@@ -12,6 +12,8 @@ This is a project-reported run of the [evaluation runner](runner.mjs) with DeepS
 | Refinement rolled back | #39 Navidrome |
 
 Both cost columns describe the same run. They exclude compute, hosting and subscription fees. Neither is an invoice. The denominator includes the three failed tasks. Published rows are rounded to thousandths of a dollar.
+
+**Model snapshot** · This run used 1017. The [historical single-agent reference](runner.mjs#L47) is **45/51 (88.24%)**. The difference in totals is 3 tasks (5.88 percentage points). [DeepSeek released 1214 on December 14](https://api-docs.deepseek.com/updates/). No 1214 result is reported here.
 
 ## What you can check
 

@@ -26,7 +26,7 @@
 
 [Fast Arena](src/server/team-plan.ts) gives one model three parallel jobs after scouting. Two workers approach the fix independently. A third designs checks from the requirements without seeing either patch. A judge compares diffs and test evidence. The cache example is illustrative. See the [task ledger](experiments/swebench-pro/README.md#task-ledger) for recorded cases.
 
-**Project result** · DeepSeek V4.1 Flash resolved **48/51** tasks on the SWE-bench Pro V2 HARD-51 subset. Average per attempt: **$0.38 in OpenCode Go allowance** or **$0.64 at API list prices**. [Inspect the misses and recount the costs](#benchmarks).
+**Project result** · DeepSeek V4.1 Flash **1017** resolved **48/51** tasks on the SWE-bench Pro V2 HARD-51 subset. Average per attempt: **$0.38 in OpenCode Go allowance** or **$0.64 at API list prices**. [Inspect the misses and recount the costs](#benchmarks).
 
 [Download for Windows](https://github.com/chen9965/shift/releases/tag/v0.3.0) · [Try CLI / MCP](#quickstart) · [Read the scheduler](src/server/teams.ts)
 
@@ -198,15 +198,17 @@ The project recorded one Shift Arena v5 run across 11 repositories. The evaluati
 
 | Published measure | Result |
 | --- | --- |
-| DeepSeek V4.1 Flash | 48/51 resolved (94.12%). Misses: #7, #18, #48. |
+| DeepSeek V4.1 Flash **1017** | 48/51 resolved (94.12%). Misses: #7, #18, #48. |
 | OpenCode Go allowance equivalent | $19.52 total · $0.38 per attempt |
 | API list-price estimate | $32.53 total · $0.64 per attempt |
+
+**Model snapshot** · This run used 1017. The [historical single-agent reference](experiments/swebench-pro/runner.mjs#L47) is **45/51 (88.24%)**. The difference in totals is 3 tasks (5.88 percentage points). [DeepSeek released 1214 on December 14](https://api-docs.deepseek.com/updates/). No 1214 result is reported here.
 
 Both prices describe the same run, including misses and excluding compute. The ledger records a switch to candidate C on Flipt #15 and Open Library #33, and a rollback on Navidrome #39. A matched solo run would be needed to measure the net gain from parallelism.
 
 Run `node experiments/swebench-pro/ledger.mjs` from a checkout to recount the published rows offline. The raw patches and verifier logs are absent, so independent grading requires a fresh evaluation.
 
-[Task ledger and rerun instructions](experiments/swebench-pro/README.md) · [Agent code](experiments/swebench-pro/agents.mjs) · [v0.3.0 demo](assets/out/shift-v0.3.0-launch.mp4)
+[Report a case where patches disagree](https://github.com/chen9965/shift/issues/new?template=arena-case.md) · [Task ledger and rerun instructions](experiments/swebench-pro/README.md) · [Agent code](experiments/swebench-pro/agents.mjs) · [v0.3.0 demo](assets/out/shift-v0.3.0-launch.mp4)
 
 ---
 
